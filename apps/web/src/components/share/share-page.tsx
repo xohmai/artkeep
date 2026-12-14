@@ -16,9 +16,9 @@ import {
 } from "lucide-react";
 import type { ArtifactFile, SharedArtifact } from "@/lib/types";
 import { ApiError } from "@/api";
-import { useFileContent, useShared, type ShareCredential } from "@/api/queries";
+import { usePreviewToken, useShared, type ShareCredential } from "@/api/queries";
 import { downloadFile } from "@/lib/download";
-import { openHtmlInNewWindow, type SharedAccess } from "@/lib/content";
+import { openHtmlInNewWindow, previewFileUrl, type PreviewTarget, type SharedAccess } from "@/lib/content";
 import { useSession } from "@/lib/session";
 import { basename, cn, dirname, formatBytes, formatExpiry, formatDate, formatRelativeTime } from "@/lib/utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { canToggleSource, FileViewer, type PreviewMode } from "@/components/viewers/file-viewer";
+import { HtmlViewer, ViewerError, ViewerSkeleton } from "@/components/viewers/misc-viewers";
 
 const ROW = "flex h-8 w-full items-center gap-2 rounded-md pr-2.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/60";
 
@@ -55,7 +56,7 @@ const BLOCKER: Record<Blocker, { icon: LucideIcon; title: string }> = {
   failed: { icon: TriangleAlert, title: "分享加载失败" },
 };
 
-export function SharePage({ token }: { token: string }) {
+export function SharePage({ token, fullscreen = false, fullscreenPath }: { token: string; fullscreen?: boolean; fullscreenPath?: string }) {
   const [credential, setCredential] = useState<ShareCredential>(() => ({ passphrase: null, accessKey: rememberedAccess(token) }));
   const [attempt, setAttempt] = useState(0);
   const query = useShared(token, credential, attempt);
@@ -110,7 +111,47 @@ export function SharePage({ token }: { token: string }) {
       </ShareFrame>
     );
   }
-  return <SharedView data={data} access={{ token, accessKey: data.accessKey }} />;
+  const access = { token, accessKey: data.accessKey };
+  if (fullscreen) return <SharedFullscreenView data={data} access={access} filePath={fullscreenPath} />;
+  return <SharedView data={data} access={access} />;
+}
+
+/** 分享页全屏 HTML 预览：无导航栏，满屏展示沙箱 iframe */
+function SharedFullscreenView({ data, access, filePath }: { data: SharedArtifact; access: SharedAccess; filePath?: string }) {
+  const version = data.artifact.versions[data.artifact.versions.length - 1];
+  const file = version
+    ? (filePath ? version.files.find((item) => item.path === filePath) : undefined) ??
+      version.files.find((item) => item.path === version.mainPath) ??
+      version.files[0]
+    : undefined;
+  const preview = usePreviewToken({ kind: "shared", access }, file?.kind === "html");
+
+  if (!version || !file || file.kind !== "html") {
+    return (
+      <ShareFrame>
+        <Blocked blocker="missing" message="这个文件无法以全屏网页预览打开。" onRetry={() => undefined} />
+      </ShareFrame>
+    );
+  }
+  if (preview.isError) {
+    return (
+      <div className="h-dvh w-screen bg-ink-950">
+        <ViewerError onRetry={() => void preview.refetch()} />
+      </div>
+    );
+  }
+  if (preview.isPending || !preview.data) {
+    return (
+      <div className="h-dvh w-screen bg-ink-950">
+        <ViewerSkeleton />
+      </div>
+    );
+  }
+  return (
+    <div className="h-dvh w-screen overflow-hidden bg-paper-3">
+      <HtmlViewer src={previewFileUrl(preview.data.token, file.path)} />
+    </div>
+  );
 }
 
 /** 分享页自己的顶栏：不登录，所以只有品牌、主题和登录入口 */
@@ -216,9 +257,12 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
   const [path, setPath] = useState<string | null>(null);
   const [mode, setMode] = useState<PreviewMode>("rendered");
   const file = files.find((item) => item.path === path) ?? main;
-  // 网页文件的「在新窗口打开」要拿到正文。预览器取的是同一份内容，这里不会多发请求
-  const content = useFileContent(file, access, files).data;
-  const html = file?.kind === "html" && content?.kind === "html" ? content.html : null;
+  const previewTarget: PreviewTarget = { kind: "shared", access };
+  const openUrl = (() => {
+    if (file?.kind !== "html" || !version) return null;
+    const suffix = file.path !== version.mainPath ? `?f=${encodeURIComponent(file.path)}` : "";
+    return `/s/${encodeURIComponent(access.token)}/preview${suffix}`;
+  })();
   const activeChip = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setMode("rendered"), [file?.id]);
@@ -328,7 +372,7 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
               );
             })}
           </ul>
-          <p className="border-t border-line px-4 py-3 text-xs leading-5 text-fg-4">链接始终指向最新版本。由 Artkeep 提供。</p>
+          <p className="border-t border-line px-4 py-3 text-xs leading-5 text-fg-4">链接始终指向最新版本</p>
         </aside>
 
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -384,8 +428,8 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
                   />
                 )}
                 {file.kind === "html" && <span className="hidden rounded-[5px] border border-line bg-secondary px-1.5 py-px text-[11px] text-fg-3 sm:inline-block">沙箱渲染</span>}
-                {html !== null && (
-                  <Button variant="ghost" size="icon-sm" title="在新窗口打开" aria-label="在新窗口打开" onClick={() => openHtmlInNewWindow(html)}>
+                {openUrl !== null && (
+                  <Button variant="ghost" size="icon-sm" title="在新窗口打开" aria-label="在新窗口打开" onClick={() => openHtmlInNewWindow(openUrl)}>
                     <ExternalLink className="size-3.5" aria-hidden="true" />
                   </Button>
                 )}
@@ -403,7 +447,7 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
           </div>
 
           <div className="min-h-0 flex-1 bg-ink-950">
-            {file && <FileViewer key={file.id} file={file} files={files} mode={mode} access={access} onDownload={data.allowDownload ? () => onDownload(file) : undefined} />}
+            {file && <FileViewer key={file.id} file={file} previewTarget={previewTarget} mode={mode} access={access} onDownload={data.allowDownload ? () => onDownload(file) : undefined} />}
             {!file && (
               <div className="grid h-full place-items-center px-6 text-center">
                 <p className="text-sm text-fg-2">这个工件没有留下文件</p>

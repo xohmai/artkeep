@@ -7,9 +7,17 @@ import { KindIcon } from "@/components/kind-icon";
 import { Button } from "@/components/ui/button";
 import { ZoomPill } from "./zoom-pill";
 
-/** 网页：在沙箱里渲染，读不到应用的登录态，也不能跑脚本。 */
-export function HtmlViewer({ html }: { html: string }) {
-  return <iframe title="网页预览" sandbox="" srcDoc={html} referrerPolicy="no-referrer" className="h-full w-full border-0 bg-paper-3" />;
+/** 网页：通过签名预览通道在沙箱里渲染，允许脚本和表单交互，但不开放 allow-same-origin，读不到应用的登录态。 */
+export function HtmlViewer({ src }: { src: string }) {
+  return (
+    <iframe
+      title="网页预览"
+      sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
+      src={src}
+      referrerPolicy="no-referrer"
+      className="h-full w-full border-0 bg-paper-3"
+    />
+  );
 }
 
 /** 图片：先按容器适配，放大后可以拖动查看。缩放比例相对图片的原始尺寸。 */
@@ -76,7 +84,7 @@ export type FallbackReason = "too_large" | "password" | "unreadable";
 const NO_PREVIEW: Record<FallbackReason, { title: string; body: string }> = {
   too_large: {
     title: "文件比较大，没有做在线预览",
-    body: "文档、表格和文本要先解析才能显示，太大的解析起来太占内存。可以下载原件，在本地打开。",
+    body: "文件体积超过在线预览上限，请下载原件在本地打开。",
   },
   password: {
     title: "这个 PDF 设了打开密码",
@@ -95,7 +103,7 @@ const BY_KIND: Partial<Record<FileKind, { title: string; body: string }>> = {
     body: "可以先下载原件，在 PowerPoint、Keynote 或 WPS 里打开。",
   },
 };
-const NOT_SUPPORTED = { title: "这个格式不支持在线预览", body: "可以下载原件后在本地打开。文件名、大小和类型见下方。" };
+const NOT_SUPPORTED = { title: "这个格式不支持在线预览", body: "请下载原件后在本地打开。" };
 
 interface FallbackViewerProps {
   file: ArtifactFile;

@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAdminRouteImport } from './routes/_app.admin'
 import { Route as AppPublishRouteImport } from './routes/_app.publish'
+import { Route as PArtifactIdRouteImport } from './routes/p.$artifactId'
 import { Route as STokenRouteImport } from './routes/s.$token'
 import { Route as AppAArtifactIdRouteImport } from './routes/_app.a.$artifactId'
 import { Route as AppAdminIndexRouteImport } from './routes/_app.admin.index'
@@ -22,6 +23,7 @@ import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
 import { Route as AppAdminKeysRouteImport } from './routes/_app.admin.keys'
 import { Route as AppAdminMembersRouteImport } from './routes/_app.admin.members'
 import { Route as AppAdminSettingsRouteImport } from './routes/_app.admin.settings'
+import { Route as STokenPreviewRouteImport } from './routes/s.$token_.preview'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -51,6 +53,11 @@ const AppPublishRoute = AppPublishRouteImport.update({
   id: '/publish',
   path: '/publish',
   getParentRoute: () => AppRoute,
+} as any)
+const PArtifactIdRoute = PArtifactIdRouteImport.update({
+  id: '/p/$artifactId',
+  path: '/p/$artifactId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const STokenRoute = STokenRouteImport.update({
   id: '/s/$token',
@@ -87,6 +94,11 @@ const AppAdminSettingsRoute = AppAdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const STokenPreviewRoute = STokenPreviewRouteImport.update({
+  id: '/s/$token_/preview',
+  path: '/s/$token/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -94,18 +106,21 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/admin': typeof AppAdminRouteWithChildren
   '/publish': typeof AppPublishRoute
+  '/p/$artifactId': typeof PArtifactIdRoute
   '/s/$token': typeof STokenRoute
   '/a/$artifactId': typeof AppAArtifactIdRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/keys': typeof AppAdminKeysRoute
   '/admin/members': typeof AppAdminMembersRoute
   '/admin/settings': typeof AppAdminSettingsRoute
+  '/s/$token/preview': typeof STokenPreviewRoute
   '/admin/': typeof AppAdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/device': typeof DeviceRoute
   '/login': typeof LoginRoute
   '/publish': typeof AppPublishRoute
+  '/p/$artifactId': typeof PArtifactIdRoute
   '/s/$token': typeof STokenRoute
   '/': typeof AppIndexRoute
   '/a/$artifactId': typeof AppAArtifactIdRoute
@@ -113,6 +128,7 @@ export interface FileRoutesByTo {
   '/admin/keys': typeof AppAdminKeysRoute
   '/admin/members': typeof AppAdminMembersRoute
   '/admin/settings': typeof AppAdminSettingsRoute
+  '/s/$token/preview': typeof STokenPreviewRoute
   '/admin': typeof AppAdminIndexRoute
 }
 export interface FileRoutesById {
@@ -122,6 +138,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/admin': typeof AppAdminRouteWithChildren
   '/_app/publish': typeof AppPublishRoute
+  '/p/$artifactId': typeof PArtifactIdRoute
   '/s/$token': typeof STokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/a/$artifactId': typeof AppAArtifactIdRoute
@@ -129,6 +146,7 @@ export interface FileRoutesById {
   '/_app/admin/keys': typeof AppAdminKeysRoute
   '/_app/admin/members': typeof AppAdminMembersRoute
   '/_app/admin/settings': typeof AppAdminSettingsRoute
+  '/s/$token_/preview': typeof STokenPreviewRoute
   '/_app/admin/': typeof AppAdminIndexRoute
 }
 export interface FileRouteTypes {
@@ -139,18 +157,21 @@ export interface FileRouteTypes {
     | '/login'
     | '/admin'
     | '/publish'
+    | '/p/$artifactId'
     | '/s/$token'
     | '/a/$artifactId'
     | '/admin/audit'
     | '/admin/keys'
     | '/admin/members'
     | '/admin/settings'
+    | '/s/$token/preview'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/device'
     | '/login'
     | '/publish'
+    | '/p/$artifactId'
     | '/s/$token'
     | '/'
     | '/a/$artifactId'
@@ -158,6 +179,7 @@ export interface FileRouteTypes {
     | '/admin/keys'
     | '/admin/members'
     | '/admin/settings'
+    | '/s/$token/preview'
     | '/admin'
   id:
     | '__root__'
@@ -166,6 +188,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/admin'
     | '/_app/publish'
+    | '/p/$artifactId'
     | '/s/$token'
     | '/_app/'
     | '/_app/a/$artifactId'
@@ -173,6 +196,7 @@ export interface FileRouteTypes {
     | '/_app/admin/keys'
     | '/_app/admin/members'
     | '/_app/admin/settings'
+    | '/s/$token_/preview'
     | '/_app/admin/'
   fileRoutesById: FileRoutesById
 }
@@ -180,7 +204,9 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   DeviceRoute: typeof DeviceRoute
   LoginRoute: typeof LoginRoute
+  PArtifactIdRoute: typeof PArtifactIdRoute
   STokenRoute: typeof STokenRoute
+  STokenPreviewRoute: typeof STokenPreviewRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -226,6 +252,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/publish'
       preLoaderRoute: typeof AppPublishRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/p/$artifactId': {
+      id: '/p/$artifactId'
+      path: '/p/$artifactId'
+      fullPath: '/p/$artifactId'
+      preLoaderRoute: typeof PArtifactIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/s/$token': {
       id: '/s/$token'
@@ -276,6 +309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminSettingsRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/s/$token_/preview': {
+      id: '/s/$token_/preview'
+      path: '/s/$token/preview'
+      fullPath: '/s/$token/preview'
+      preLoaderRoute: typeof STokenPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -319,7 +359,9 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   DeviceRoute: DeviceRoute,
   LoginRoute: LoginRoute,
+  PArtifactIdRoute: PArtifactIdRoute,
   STokenRoute: STokenRoute,
+  STokenPreviewRoute: STokenPreviewRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

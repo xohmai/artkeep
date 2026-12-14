@@ -2,6 +2,7 @@
 
 import { Hono } from "hono";
 import { ApiError, PASSPHRASE_HEADER } from "@artkeep/contract";
+import { createSharedPreviewToken } from "../../core/preview.ts";
 import { openSharedFile, visitShare, type ShareAccess } from "../../core/shares.ts";
 import { optionalString } from "../../lib/validate.ts";
 import { fileResponse } from "../content.ts";
@@ -36,6 +37,17 @@ export function sharedRoutes(): Hono<AppEnv> {
     const download = c.req.query("download") === "1";
     if (download && !share.allowDownload) throw new ApiError(403, "这条链接只能在线查看，不能下载", "forbidden");
     return fileResponse(ctx, file, { download, shared: true }, c.req.raw);
+  });
+
+  /** 分享页 HTML 预览用的短时签名凭证 */
+  api.get("/shared/:token/preview-token", async (c) => {
+    const ctx = c.get("ctx");
+    const token = c.req.param("token");
+    const access: ShareAccess = {
+      passphrase: c.req.header(PASSPHRASE_HEADER) ?? null,
+      accessKey: c.req.query("k") ?? null,
+    };
+    return c.json(await createSharedPreviewToken(ctx, token, access, c.get("clientIp")));
   });
 
   return api;

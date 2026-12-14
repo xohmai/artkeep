@@ -19,6 +19,7 @@ import { artifactRoutes } from "./routes/artifacts.ts";
 import { adminRoutes } from "./routes/admin.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { deviceRoutes } from "./routes/device.ts";
+import { previewRoutes } from "./routes/preview.ts";
 import { sharedRoutes } from "./routes/shared.ts";
 import { serveWeb } from "./static.ts";
 
@@ -97,9 +98,9 @@ export function createApp(config: Config, options: AppOptions = {}): RunningApp 
     await next();
     const refresh = c.get("sessionToRefresh");
     if (refresh) setSessionCookie(c, refresh.token, refresh.expiresAt);
-    c.header("X-Content-Type-Options", "nosniff");
-    c.header("Referrer-Policy", "same-origin");
-    c.header("X-Frame-Options", "DENY");
+    if (!c.res.headers.has("X-Content-Type-Options")) c.header("X-Content-Type-Options", "nosniff");
+    if (!c.res.headers.has("Referrer-Policy")) c.header("Referrer-Policy", "same-origin");
+    if (!c.res.headers.has("X-Frame-Options")) c.header("X-Frame-Options", "DENY");
   });
 
   app.get("/api/health", (c) => c.json({ ok: true }));
@@ -108,6 +109,7 @@ export function createApp(config: Config, options: AppOptions = {}): RunningApp 
   app.route("/api", deviceRoutes());
   app.route("/api", artifactRoutes());
   app.route("/api", sharedRoutes());
+  app.route("/api", previewRoutes());
   app.route("/api", adminRoutes());
 
   app.all("/api/*", (c) => c.json({ error: { code: "not_found", message: "接口不存在" } }, 404));

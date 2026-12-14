@@ -227,7 +227,7 @@ export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
           </div>
           <p className="relative pl-5 text-xs leading-5 text-fg-4">
             <ShieldCheck className="absolute top-px left-0 size-3.5 shrink-0 text-fg-3" aria-hidden="true" />
-            默认只有登录成员能看。分享页在手机和微信里也能打开；删除工件会同时撤下它的分享链接。
+            删除工件时会同时撤回其所有分享链接。
           </p>
         </section>
 

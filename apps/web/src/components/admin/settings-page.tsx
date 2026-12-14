@@ -129,7 +129,7 @@ export function SettingsPage() {
         }
       >
         <p className="max-w-2xl text-xs leading-5 text-fg-3">
-          内网小团队建议保持关闭：注册进来的人能查阅库里的全部工件。
+          开启后，任何能访问本站点的人都可以自行注册并查阅库中全部工件。
         </p>
       </Panel>
 
@@ -172,7 +172,6 @@ export function SettingsPage() {
             unit="MB"
             value={form?.maxVersionSize ?? ""}
             error={errors.maxVersionSize}
-            hint="1024 MB 即 1 GB"
             onChange={(value) => set("maxVersionSize", value)}
           />
           <LimitField

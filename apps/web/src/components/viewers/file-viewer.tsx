@@ -3,8 +3,8 @@
 import { lazy, Suspense, useState } from "react";
 import { ApiError } from "@artkeep/contract";
 import type { ArtifactFile } from "@/lib/types";
-import { contentUrl, isTooLargeToPreview, needsLoading, type SharedAccess } from "@/lib/content";
-import { useFileContent } from "@/api/queries";
+import { contentUrl, isTooLargeToPreview, needsLoading, previewFileUrl, type PreviewTarget, type SharedAccess } from "@/lib/content";
+import { useFileContent, usePreviewToken } from "@/api/queries";
 import { CsvViewer, SheetViewer } from "./sheet-viewer";
 import { TextViewer } from "./text-viewer";
 import { FallbackViewer, HtmlViewer, ImageViewer, MediaViewer, ViewerError, ViewerSkeleton, type FallbackReason } from "./misc-viewers";
@@ -18,8 +18,8 @@ const MarkdownViewer = lazy(() => import("./markdown-viewer").then((module) => (
 
 interface FileViewerProps {
   file: ArtifactFile;
-  /** 同版本的全部文件：多文件 HTML 预览用来解析相对路径的样式、脚本和图片 */
-  files?: ArtifactFile[];
+  /** HTML 签名预览目标（成员详情传版本，分享页传 access） */
+  previewTarget?: PreviewTarget;
   /** Markdown、CSV、JSON 可以在「渲染」和「原文」之间切换 */
   mode?: PreviewMode;
   /** 不传就不给下载入口，比如仅在线查看的分享链接 */
@@ -28,8 +28,9 @@ interface FileViewerProps {
   access?: SharedAccess;
 }
 
-export function FileViewer({ file, files, mode = "rendered", onDownload, access }: FileViewerProps) {
-  const query = useFileContent(file, access, files);
+export function FileViewer({ file, previewTarget, mode = "rendered", onDownload, access }: FileViewerProps) {
+  const query = useFileContent(file, access);
+  const preview = usePreviewToken(previewTarget ?? null, file.kind === "html");
   const content = query.data ?? null;
   const src = contentUrl(file, access);
   const fallback = (reason?: FallbackReason) => <FallbackViewer file={file} reason={reason} onDownload={onDownload} />;
@@ -38,6 +39,11 @@ export function FileViewer({ file, files, mode = "rendered", onDownload, access 
 
   if (isTooLargeToPreview(file)) return fallback("too_large");
   if (imageFailed) return fallback("unreadable");
+  if (file.kind === "html") {
+    if (preview.isError) return <ViewerError onRetry={() => void preview.refetch()} />;
+    if (preview.isPending || !preview.data) return <ViewerSkeleton />;
+    return <HtmlViewer src={previewFileUrl(preview.data.token, file.path)} />;
+  }
   // 文件解析不了：重试没有用，直接说明情况
   if (query.isError) {
     return query.error instanceof ApiError && query.error.code === "unreadable" ? fallback("unreadable") : <ViewerError onRetry={() => void query.refetch()} />;
@@ -66,8 +72,6 @@ export function FileViewer({ file, files, mode = "rendered", onDownload, access 
       return content?.kind === "sheet" ? <SheetViewer sheets={content.sheets} truncated={content.truncated} /> : fallback();
     case "image":
       return <ImageViewer src={src} alt={file.path} vector={file.contentType.includes("svg")} onError={() => setImageFailed(true)} />;
-    case "html":
-      return content?.kind === "html" ? <HtmlViewer html={content.html} /> : fallback();
     case "csv":
       return text === null ? (
         fallback()

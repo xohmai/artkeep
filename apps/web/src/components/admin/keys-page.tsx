@@ -378,10 +378,18 @@ function CreateKeyDialog({ open, onOpenChange, owners }: { open: boolean; onOpen
                 <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-copper-text-bright">{secret.secret}</code>
                 <CopyButton value={secret.secret} label="复制密钥" variant="outline" size="icon" />
               </div>
-              <p className="text-xs leading-5 text-fg-3">接入 HTTP MCP 时，把它放在请求头里：</p>
-              <code className="block overflow-x-auto rounded-md border border-line bg-ink-950/60 px-3 py-2 font-mono text-xs leading-6 text-fg-2 whitespace-nowrap">
-                Authorization: Bearer {'{'}密钥{'}'}
-              </code>
+              <p className="text-xs leading-5 text-fg-3">在终端通过 CLI 登录（或设为 ARTKEEP_TOKEN 环境变量）：</p>
+              <div className="flex items-center gap-2 rounded-md border border-line bg-ink-950/60 px-3 py-2">
+                <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-6 text-fg-2 whitespace-nowrap">
+                  {`artkeep login --server ${window.location.origin} --token ${secret.secret}`}
+                </code>
+                <CopyButton
+                  value={`artkeep login --server ${window.location.origin} --token ${secret.secret}`}
+                  label="复制登录命令"
+                  variant="ghost"
+                  size="icon-sm"
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button onClick={() => onOpenChange(false)}>我已保存，完成</Button>
@@ -455,7 +463,7 @@ function CreateKeyDialog({ open, onOpenChange, owners }: { open: boolean; onOpen
                   })}
                 </div>
               </Field>
-              <Field label="有效期" hint="到期后自动失效，列表里会标出来。">
+              <Field label="有效期">
                 <ChoiceGroup options={EXPIRY_CHOICES} value={days} onChange={setDays} aria-label="有效期" />
               </Field>
               {error && (

@@ -16,6 +16,7 @@ import {
   publish,
   requireFile,
 } from "../../core/artifacts.ts";
+import { createMemberPreviewToken } from "../../core/preview.ts";
 import { createShare, revokeShare } from "../../core/shares.ts";
 import { getLimits } from "../../core/settings.ts";
 import { getLibraryMeta } from "../../core/library.ts";
@@ -146,6 +147,12 @@ export function artifactRoutes(): Hono<AppEnv> {
     const actor = requireActor(c.get("actor"), "publish");
     guardWrite(c);
     return c.json(revokeShare(ctx, actor, c.req.param("id"), c.req.param("shareId")));
+  });
+
+  api.get("/artifacts/:id/versions/:version/preview-token", (c) => {
+    const ctx = c.get("ctx");
+    const version = Number(c.req.param("version"));
+    return c.json(createMemberPreviewToken(ctx, c.get("actor"), c.req.param("id"), version));
   });
 
   /* ---------- 文件内容 ---------- */

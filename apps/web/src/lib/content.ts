@@ -12,6 +12,45 @@ export interface SharedAccess {
   accessKey: string;
 }
 
+/** 签名 HTML 预览凭证的请求目标 */
+export type PreviewTarget =
+  | { kind: "member"; artifactId: string; versionNumber: number }
+  | { kind: "shared"; access: SharedAccess };
+
+/** 拼出签名沙箱预览地址，路径按段编码以保留目录结构 */
+export function previewFileUrl(token: string, filePath: string): string {
+  const encodedPath = filePath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `/api/preview/${encodeURIComponent(token)}/${encodedPath}`;
+}
+
+export async function fetchPreviewToken(target: PreviewTarget, signal?: AbortSignal): Promise<{ token: string; expiresAt: number }> {
+  const url =
+    target.kind === "member"
+      ? `/api/artifacts/${encodeURIComponent(target.artifactId)}/versions/${target.versionNumber}/preview-token`
+      : `/api/shared/${encodeURIComponent(target.access.token)}/preview-token?k=${encodeURIComponent(target.access.accessKey)}`;
+  let response: Response;
+  try {
+    response = await fetch(url, { signal });
+  } catch (cause) {
+    if (isAbort(cause)) throw cause;
+    throw new ApiError(0, "预览凭证没有取到，请检查网络后重试", "offline");
+  }
+  if (response.status === 401 && target.kind === "member") setSession(null);
+  if (!response.ok) {
+    let body: { error?: { code?: string; message?: string } } | null = null;
+    try {
+      body = await response.json();
+    } catch {
+      // 忽略
+    }
+    throw new ApiError(response.status, body?.error?.message ?? "预览凭证没有取到", body?.error?.code ?? "error");
+  }
+  return (await response.json()) as { token: string; expiresAt: number };
+}
+
 /** 取文件内容的地址。登录后的页面靠 Cookie；分享页带上凭证 */
 export function contentUrl(file: Pick<ArtifactFile, "contentId">, access?: SharedAccess, options: { download?: boolean } = {}): string {
   const id = encodeURIComponent(file.contentId ?? "");
@@ -46,7 +85,6 @@ export const DOCX_OPTIONS = { className: "docx", inWrapper: true, breakPages: tr
 /** 取回来之后交给预览器的内容 */
 export type FileContent =
   | { kind: "text"; text: string }
-  | { kind: "html"; html: string }
   | { kind: "sheet"; sheets: Sheet[]; truncated: boolean }
   /** 解析好的 Word 文档，交给渲染库排版 */
   | { kind: "docx"; document: unknown };
@@ -59,7 +97,6 @@ const PARSED_LIMIT: Partial<Record<FileKind, number>> = {
   json: 1.5 * MB,
   text: 1.5 * MB,
   code: 1.5 * MB,
-  html: 1.5 * MB,
   csv: 8 * MB,
   xlsx: 30 * MB,
   docx: 50 * MB,
@@ -105,13 +142,8 @@ function unreadable(cause: unknown): ApiError {
   return new ApiError(422, "文件解析不了", "unreadable");
 }
 
-/** 取回一个文件的内容。不用取（或者太大不解析）的类型返回 null，预览器直接用 contentUrl */
-export async function loadContent(
-  file: ArtifactFile,
-  access?: SharedAccess,
-  signal?: AbortSignal,
-  files?: ArtifactFile[],
-): Promise<FileContent | null> {
+/** 取回一个文件的内容。不用取（或者太大不解析）的类型返回 null，预览器直接用 contentUrl 或签名预览通道 */
+export async function loadContent(file: ArtifactFile, access?: SharedAccess, signal?: AbortSignal): Promise<FileContent | null> {
   if (!file.contentId || !needsLoading(file.kind) || isTooLargeToPreview(file)) return null;
 
   if (file.kind === "xlsx") {
@@ -138,35 +170,10 @@ export async function loadContent(
   }
 
   const text = await (await fetchContent(file, access, signal)).text();
-  if (file.kind !== "html") return { kind: "text", text };
-  if (!files || files.length <= 1) return { kind: "html", html: text };
-  const { bundleHtmlResources } = await import("./html-bundle");
-  const html = await bundleHtmlResources(text, file, files, {
-    async loadText(target) {
-      const res = await fetchContent(target, access, signal);
-      return res.text();
-    },
-    async loadBytes(target) {
-      const res = await fetchContent(target, access, signal);
-      const buffer = await res.arrayBuffer();
-      return { bytes: new Uint8Array(buffer), contentType: res.headers.get("content-type") ?? target.contentType };
-    },
-  });
-  return { kind: "html", html };
+  return { kind: "text", text };
 }
 
-/** 在新窗口里打开一个网页文件。文件里的脚本可以跑，但套在沙箱里，碰不到本应用的源和登录态 */
-export function openHtmlInNewWindow(html: string): void {
-  const source = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-  const wrapper = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads" src="${source}"></iframe></body></html>`;
-  const url = URL.createObjectURL(new Blob([wrapper], { type: "text/html" }));
+/** 在新窗口里打开沙箱预览地址：服务端强制下发 CSP: sandbox，碰不到本应用的源和登录态 */
+export function openHtmlInNewWindow(url: string): void {
   window.open(url, "_blank", "noopener,noreferrer");
-  // 新窗口把内容读完之后这两个地址就可以回收了
-  window.setTimeout(
-    () => {
-      URL.revokeObjectURL(url);
-      URL.revokeObjectURL(source);
-    },
-    60_000,
-  );
 }

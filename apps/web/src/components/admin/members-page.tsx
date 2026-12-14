@@ -404,7 +404,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
           <>
             <DialogHeader>
               <DialogTitle>添加成员</DialogTitle>
-              <DialogDescription>建好账号后把用户名和初始密码告诉对方，对方登录后就能发布、查阅和分享。</DialogDescription>
+              <DialogDescription>创建后将用户名和初始密码发给对方即可登录。</DialogDescription>
             </DialogHeader>
             <form onSubmit={submit} noValidate className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -437,7 +437,6 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
                 htmlFor="member-password"
                 required
                 error={attempted ? errors.password : null}
-                hint="可以直接用随机生成的这个"
                 trailing={
                   <button
                     type="button"

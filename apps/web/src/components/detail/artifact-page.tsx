@@ -218,7 +218,7 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
           <PreviewPane
             artifactId={artifact.id}
             file={file}
-            files={version.files}
+            mainPath={version.mainPath}
             versionNumber={version.number}
             latestNumber={latest.number}
             onBackToLatest={() => selectVersion(latest.number)}

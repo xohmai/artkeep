@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, History, Terminal } from "lucide-react";
 import type { ArtifactFile } from "@/lib/types";
+import { type PreviewTarget } from "@/lib/content";
 import { basename, dirname } from "@/lib/utils";
-import { useFileContent } from "@/api/queries";
 import { KindGlyph } from "@/components/kind-icon";
 import { ChoiceGroup } from "@/components/choice-group";
 import { CopyButton } from "@/components/copy-button";
@@ -12,26 +12,31 @@ import { canToggleSource, FileViewer, type PreviewMode } from "@/components/view
 interface PreviewPaneProps {
   artifactId: string;
   file: ArtifactFile | undefined;
-  /** 当前版本的全部文件，用于多文件 HTML 相对资源解析 */
-  files: ArtifactFile[];
+  /** 当前版本的主文件路径 */
+  mainPath: string;
   /** 正在查看的版本号 */
   versionNumber: number;
   latestNumber: number;
   onBackToLatest: () => void;
   onDownload: (file: ArtifactFile) => void;
-  onOpenExternal: (html: string) => void;
+  onOpenExternal: (url: string) => void;
 }
 
 /** 右侧主区域：文件名和常用操作在顶上，下面是预览。 */
-export function PreviewPane({ artifactId, file, files, versionNumber, latestNumber, onBackToLatest, onDownload, onOpenExternal }: PreviewPaneProps) {
+export function PreviewPane({ artifactId, file, mainPath, versionNumber, latestNumber, onBackToLatest, onDownload, onOpenExternal }: PreviewPaneProps) {
   const [mode, setMode] = useState<PreviewMode>("rendered");
   useEffect(() => setMode("rendered"), [file?.id]);
 
-  // 网页文件的「在新窗口打开」要拿到正文。预览器取的是同一份内容，这里不会多发请求
-  const content = useFileContent(file, undefined, files).data;
-  const html = file?.kind === "html" && content?.kind === "html" ? content.html : null;
-
+  const previewTarget: PreviewTarget = { kind: "member", artifactId, versionNumber };
   const isLatest = versionNumber === latestNumber;
+  const openUrl = (() => {
+    if (file?.kind !== "html") return null;
+    const params = new URLSearchParams();
+    if (!isLatest) params.set("v", String(versionNumber));
+    if (file.path !== mainPath) params.set("f", file.path);
+    const suffix = params.toString();
+    return `/p/${encodeURIComponent(artifactId)}${suffix ? `?${suffix}` : ""}`;
+  })();
   const cliCommand = file
     ? `artkeep get ${artifactId}${isLatest ? "" : ` -v ${versionNumber}`} --path "${file.path}"`
     : "";
@@ -61,8 +66,8 @@ export function PreviewPane({ artifactId, file, files, versionNumber, latestNumb
             )}
             {file.kind === "html" && <span className="hidden rounded-[5px] border border-line bg-secondary px-1.5 py-px text-[11px] text-fg-3 sm:inline-block">沙箱渲染</span>}
             <CopyButton value={cliCommand} label="复制 CLI 读取命令" title={`复制 CLI 读取命令：${cliCommand}`} className="[&_svg]:size-3.5" />
-            {html !== null && (
-              <Button variant="ghost" size="icon-sm" title="在新窗口打开" aria-label="在新窗口打开" onClick={() => onOpenExternal(html)}>
+            {openUrl !== null && (
+              <Button variant="ghost" size="icon-sm" title="在新窗口打开" aria-label="在新窗口打开" onClick={() => onOpenExternal(openUrl)}>
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Button>
             )}
@@ -94,7 +99,7 @@ export function PreviewPane({ artifactId, file, files, versionNumber, latestNumb
 
       <div className="min-h-0 flex-1 bg-ink-950">
         {file && (
-          <FileViewer key={file.id} file={file} files={files} mode={mode} onDownload={() => onDownload(file)} />
+          <FileViewer key={file.id} file={file} previewTarget={previewTarget} mode={mode} onDownload={() => onDownload(file)} />
         )}
         {!file && (
           <div className="grid h-full place-items-center px-6 text-center">

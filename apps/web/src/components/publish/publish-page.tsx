@@ -318,7 +318,6 @@ export function PublishPage({ target }: PublishPageProps) {
 
   /* ---------- 编辑 ---------- */
   const hasFiles = entries.length > 0;
-  const titleHelp = !titleTouched && mainEntry ? "默认取主文件的文件名，可以改" : undefined;
   const tagSuggestions = meta.data?.tags ?? [];
 
   return (
@@ -487,7 +486,7 @@ export function PublishPage({ target }: PublishPageProps) {
       {hasFiles && (
         <section className="mt-6 grid gap-5">
           {!target && (
-            <Field label="标题" htmlFor="publish-title" required hint={titleHelp}>
+            <Field label="标题" htmlFor="publish-title" required>
               <Input
                 id="publish-title"
                 value={title}
@@ -540,7 +539,7 @@ export function PublishPage({ target }: PublishPageProps) {
             <Field
               label="项目"
               htmlFor="publish-project"
-              hint={<>留空则不归入项目。CLI 发布时按 agent 所在的代码仓库自动归入。</>}
+              hint="留空则不归入项目"
             >
               <Input
                 id="publish-project"
@@ -596,11 +595,6 @@ export function PublishPage({ target }: PublishPageProps) {
         </div>
       )}
 
-      {!hasFiles && (
-        <aside className="mt-8 rounded-lg border border-line bg-card/60 px-4 py-3 text-[13px] leading-6 text-fg-3">
-          文件会原样上传，目录结构保留。也可以不打开这个页面，让 agent 直接运行 artkeep publish。
-        </aside>
-      )}
     </main>
   );
 }

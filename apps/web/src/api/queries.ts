@@ -14,9 +14,9 @@ import type {
 } from "@/lib/types";
 import { api } from "./index";
 import { toListParams, type LibrarySearch } from "@/lib/library-search";
-import { loadContent, needsLoading, type SharedAccess } from "@/lib/content";
+import { fetchPreviewToken, loadContent, needsLoading, type PreviewTarget, type SharedAccess } from "@/lib/content";
 
-export type { SharedAccess } from "@/lib/content";
+export type { PreviewTarget, SharedAccess } from "@/lib/content";
 
 export const PAGE_SIZE = 24;
 
@@ -26,6 +26,12 @@ export const queryKeys = {
   library: (search: LibrarySearch) => ["artifacts", search] as const,
   artifact: (id: string) => ["artifact", id.toLowerCase()] as const,
   fileContent: (token: string, contentId: string) => ["content", token, contentId] as const,
+  previewToken: (target: PreviewTarget | null) =>
+    target === null
+      ? (["preview-token", "none"] as const)
+      : target.kind === "member"
+        ? (["preview-token", "member", target.artifactId.toLowerCase(), target.versionNumber] as const)
+        : (["preview-token", "shared", target.access.token, target.access.accessKey] as const),
   members: ["members"] as const,
   apiKeys: ["api-keys"] as const,
   settings: ["settings"] as const,
@@ -74,15 +80,26 @@ export function useArtifact(id: string) {
   });
 }
 
-/** 取一个文件的内容。图片、音视频、PDF 不用取，预览器直接用内容地址；不用取的类型不会发请求 */
-export function useFileContent(file: ArtifactFile | null | undefined, access?: SharedAccess, files?: ArtifactFile[]) {
+/** 取一个文件的内容。图片、音视频、PDF 和 HTML 不用取，预览器直接用地址 */
+export function useFileContent(file: ArtifactFile | null | undefined, access?: SharedAccess) {
   return useQuery({
     queryKey: queryKeys.fileContent(access?.token ?? "", file?.contentId ?? ""),
-    queryFn: ({ signal }) => loadContent(file!, access, signal, files),
+    queryFn: ({ signal }) => loadContent(file!, access, signal),
     enabled: Boolean(file?.contentId) && needsLoading(file?.kind ?? "other"),
     staleTime: Infinity,
     // Word 文件是整个放在缓存里的，看一会儿就放掉
     gcTime: 10 * 60_000,
+    retry: false,
+  });
+}
+
+/** 取 HTML 沙箱预览的短时签名凭证（按版本缓存） */
+export function usePreviewToken(target: PreviewTarget | null, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.previewToken(target),
+    queryFn: ({ signal }) => fetchPreviewToken(target!, signal),
+    enabled: enabled && target !== null,
+    staleTime: 6 * 60 * 60_000,
     retry: false,
   });
 }

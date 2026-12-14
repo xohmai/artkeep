@@ -52,7 +52,7 @@ function diskCapacity(dataDir: string): number | null {
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const dataDir = resolve(env.ARTKEEP_DATA_DIR ?? resolve(here, "../../data"));
+  const dataDir = resolve(env.ARTKEEP_DATA_DIR ?? resolve(here, "../data"));
   const port = Number(env.PORT ?? env.ARTKEEP_PORT ?? 8787);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`端口「${env.PORT ?? env.ARTKEEP_PORT}」不合法`);

@@ -99,7 +99,7 @@ export function LoginPage({ next, onDone }: { next?: string; onDone: (href: stri
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       {/* 左侧：品牌与一句话 */}
-      <aside className="relative hidden overflow-hidden border-r border-line lg:flex lg:flex-col lg:justify-between lg:p-12">
+      <aside className="relative hidden overflow-hidden border-r border-line lg:flex lg:flex-col lg:px-16 lg:py-12 xl:px-24">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -108,53 +108,55 @@ export function LoginPage({ next, onDone }: { next?: string; onDone: (href: stri
               "radial-gradient(60% 50% at 22% 12%, rgba(224,161,78,.12), transparent 70%), radial-gradient(50% 45% at 85% 95%, rgba(224,161,78,.06), transparent 70%)",
           }}
         />
-        <div className="relative">
-          <Brand />
-        </div>
+        <div className="relative mx-auto flex w-full max-w-[540px] flex-1 flex-col justify-between">
+          <div>
+            <Brand />
+          </div>
 
-        <div className="relative max-w-xl">
-          <p className="flex items-center gap-2.5 font-mono text-xs tracking-[0.16em] text-copper-text-dim">
-            <span className="h-px w-6 bg-current opacity-70" aria-hidden="true" />
-            自部署 · 给人和 agent 共用
-          </p>
-          <h1 className="mt-5 font-serif text-[44px] leading-[1.2] font-semibold tracking-[0.005em] text-foreground">
-            agent 的产出，
-            <br />
-            一处可查阅的库。
-          </h1>
-          <p className="mt-5 max-w-md text-[15px] leading-7 text-fg-2">
-            发布只需一条命令。任何格式都能在浏览器里直接看，链接发给同事即可，其他 agent 能按需读回来。
-          </p>
+          <div className="my-auto py-10">
+            <p className="flex items-center gap-2.5 font-mono text-xs tracking-[0.16em] text-copper-text-dim">
+              <span className="h-px w-6 bg-current opacity-70" aria-hidden="true" />
+              团队共享工件库
+            </p>
+            <h1 className="mt-5 font-serif text-[44px] leading-[1.2] font-semibold tracking-[0.005em] text-foreground">
+              agent 的产出，
+              <br />
+              一处可查阅的库。
+            </h1>
+            <p className="mt-5 max-w-md text-[15px] leading-7 text-fg-2">
+              发布只需一条命令。任何格式都能在浏览器里直接看，链接发给同事即可，其他 agent 能按需读回来。
+            </p>
 
-          <div className="mt-10 w-full max-w-[520px] overflow-hidden keep-dark rounded-lg border border-line-2 bg-gradient-to-b from-ink-750 to-ink-850 shadow-[0_30px_80px_-30px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.04)]">
-            <div className="flex h-9 items-center gap-1.5 border-b border-line px-3.5">
-              <span className="size-2.5 rounded-full bg-paper/15" />
-              <span className="size-2.5 rounded-full bg-paper/15" />
-              <span className="size-2.5 rounded-full bg-paper/15" />
-              <span className="ml-auto font-mono text-[11.5px] text-fg-3">~/work/q4-report</span>
-            </div>
-            <div className="space-y-1 px-4 py-4 font-mono text-[13px] leading-7">
-              <p>
-                <span className="text-copper-text-dim">$ </span>
-                <span>artkeep publish report.docx --title "Q4 经营分析"</span>
-              </p>
-              <p className="flex items-center gap-2 text-fg-2">
-                <span className="grid size-4 place-items-center rounded-full bg-copper-wash text-[10px] text-copper-text">✓</span>
-                已发布 <b className="font-semibold text-foreground">v1</b> · 3 个文件
-              </p>
-              <p className="text-fg-2">
-                <span className="text-fg-4">→ </span>
-                <span className="text-copper-text">https://artkeep.example.com/a/k3f9x2</span>
-              </p>
+            <div className="mt-10 w-full max-w-[520px] overflow-hidden keep-dark rounded-lg border border-line-2 bg-gradient-to-b from-ink-750 to-ink-850 shadow-[0_30px_80px_-30px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.04)]">
+              <div className="flex h-9 items-center gap-1.5 border-b border-line px-3.5">
+                <span className="size-2.5 rounded-full bg-paper/15" />
+                <span className="size-2.5 rounded-full bg-paper/15" />
+                <span className="size-2.5 rounded-full bg-paper/15" />
+                <span className="ml-auto font-mono text-[11.5px] text-fg-3">~/work/q4-report</span>
+              </div>
+              <div className="space-y-1 px-4 py-4 font-mono text-[13px] leading-7">
+                <p>
+                  <span className="text-copper-text-dim">$ </span>
+                  <span>artkeep publish report.docx --title "Q4 经营分析"</span>
+                </p>
+                <p className="flex items-center gap-2 text-fg-2">
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-copper-wash text-[10px] leading-none text-copper-text">✓</span>
+                  已发布 <b className="font-semibold text-foreground">v1</b> · 3 个文件
+                </p>
+                <p className="text-fg-2">
+                  <span className="text-fg-4">→ </span>
+                  <span className="text-copper-text">{typeof window !== "undefined" ? `${window.location.origin}/a/k3f9x2` : "/a/k3f9x2"}</span>
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <p className="relative text-xs text-fg-4">Apache-2.0 · 单个 Docker 镜像，一个数据卷</p>
+          <p className="text-xs text-fg-4">支持网页、CLI 与 MCP 发布 · 在线预览与版本协作</p>
+        </div>
       </aside>
 
       {/* 右侧：登录或注册表单 */}
-      <main className="flex flex-col px-6 py-10 sm:px-12">
+      <main className="flex flex-col px-8 py-10 sm:px-12 lg:px-16 lg:py-12 xl:px-24">
         <div className="flex items-center justify-between gap-3">
           <Brand className="lg:hidden" />
           <ThemeToggle className="ml-auto" />
@@ -167,7 +169,7 @@ export function LoginPage({ next, onDone }: { next?: string; onDone: (href: stri
             {needsSetup
               ? "这是这个站点上的第一个账号，建好后会成为管理员，公开注册会自动关闭。"
               : signingUp
-                ? "填几项信息就能开始发布和查阅工件。"
+                ? "注册后即可浏览、上传和评论团队工件。"
                 : "用管理员分配的账号登录。CLI 和 MCP 也用这个身份授权。"}
           </p>
 
@@ -254,8 +256,6 @@ export function LoginPage({ next, onDone }: { next?: string; onDone: (href: stri
             </p>
           )}
         </div>
-
-        <p className="hidden text-center text-xs text-fg-4 lg:block">© 2026 xohmai · Apache-2.0</p>
       </main>
     </div>
   );
