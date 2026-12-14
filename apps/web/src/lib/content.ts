@@ -32,8 +32,8 @@ export interface Sheet {
   name: string;
   /** rows[r][c]，允许参差不齐 */
   rows: Cell[][];
-  /** 列宽，单位是「字符数」，缺省 12 */
-  widths?: number[];
+  /** 列宽，单位是「字符数」，按列号对齐，未设置列宽的列为 undefined */
+  widths?: (number | undefined)[];
 }
 
 /** 表格预览只画这么多行列，再大的表交给下载 */
@@ -106,7 +106,12 @@ function unreadable(cause: unknown): ApiError {
 }
 
 /** 取回一个文件的内容。不用取（或者太大不解析）的类型返回 null，预览器直接用 contentUrl */
-export async function loadContent(file: ArtifactFile, access?: SharedAccess, signal?: AbortSignal): Promise<FileContent | null> {
+export async function loadContent(
+  file: ArtifactFile,
+  access?: SharedAccess,
+  signal?: AbortSignal,
+  files?: ArtifactFile[],
+): Promise<FileContent | null> {
   if (!file.contentId || !needsLoading(file.kind) || isTooLargeToPreview(file)) return null;
 
   if (file.kind === "xlsx") {
@@ -133,7 +138,21 @@ export async function loadContent(file: ArtifactFile, access?: SharedAccess, sig
   }
 
   const text = await (await fetchContent(file, access, signal)).text();
-  return file.kind === "html" ? { kind: "html", html: text } : { kind: "text", text };
+  if (file.kind !== "html") return { kind: "text", text };
+  if (!files || files.length <= 1) return { kind: "html", html: text };
+  const { bundleHtmlResources } = await import("./html-bundle");
+  const html = await bundleHtmlResources(text, file, files, {
+    async loadText(target) {
+      const res = await fetchContent(target, access, signal);
+      return res.text();
+    },
+    async loadBytes(target) {
+      const res = await fetchContent(target, access, signal);
+      const buffer = await res.arrayBuffer();
+      return { bytes: new Uint8Array(buffer), contentType: res.headers.get("content-type") ?? target.contentType };
+    },
+  });
+  return { kind: "html", html };
 }
 
 /** 在新窗口里打开一个网页文件。文件里的脚本可以跑，但套在沙箱里，碰不到本应用的源和登录态 */

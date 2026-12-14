@@ -12,6 +12,8 @@ import { canToggleSource, FileViewer, type PreviewMode } from "@/components/view
 interface PreviewPaneProps {
   artifactId: string;
   file: ArtifactFile | undefined;
+  /** 当前版本的全部文件，用于多文件 HTML 相对资源解析 */
+  files: ArtifactFile[];
   /** 正在查看的版本号 */
   versionNumber: number;
   latestNumber: number;
@@ -21,17 +23,17 @@ interface PreviewPaneProps {
 }
 
 /** 右侧主区域：文件名和常用操作在顶上，下面是预览。 */
-export function PreviewPane({ artifactId, file, versionNumber, latestNumber, onBackToLatest, onDownload, onOpenExternal }: PreviewPaneProps) {
+export function PreviewPane({ artifactId, file, files, versionNumber, latestNumber, onBackToLatest, onDownload, onOpenExternal }: PreviewPaneProps) {
   const [mode, setMode] = useState<PreviewMode>("rendered");
   useEffect(() => setMode("rendered"), [file?.id]);
 
   // 网页文件的「在新窗口打开」要拿到正文。预览器取的是同一份内容，这里不会多发请求
-  const content = useFileContent(file).data;
+  const content = useFileContent(file, undefined, files).data;
   const html = file?.kind === "html" && content?.kind === "html" ? content.html : null;
 
   const isLatest = versionNumber === latestNumber;
   const cliCommand = file
-    ? `artkeep get ${artifactId}${isLatest ? "" : ` --version ${versionNumber}`} --path "${file.path}"`
+    ? `artkeep get ${artifactId}${isLatest ? "" : ` -v ${versionNumber}`} --path "${file.path}"`
     : "";
 
   return (
@@ -92,7 +94,7 @@ export function PreviewPane({ artifactId, file, versionNumber, latestNumber, onB
 
       <div className="min-h-0 flex-1 bg-ink-950">
         {file && (
-          <FileViewer key={file.id} file={file} mode={mode} onDownload={() => onDownload(file)} />
+          <FileViewer key={file.id} file={file} files={files} mode={mode} onDownload={() => onDownload(file)} />
         )}
         {!file && (
           <div className="grid h-full place-items-center px-6 text-center">

@@ -40,26 +40,63 @@ function isWorkbook(buffer: ArrayBuffer): boolean {
   return [zip, ole].some((signature) => signature.every((byte, i) => head[i] === byte));
 }
 
+/** 从 SheetJS 列信息里换算字符宽；没有显式列宽的列返回 undefined，保持列号对齐 */
+function colChars(col: XLSX.ColInfo | undefined): number | undefined {
+  if (!col) return undefined;
+  if (typeof col.wch === "number" && Number.isFinite(col.wch) && col.wch > 0) return col.wch;
+  if (typeof col.width === "number" && Number.isFinite(col.width) && col.width > 0) return col.width;
+  if (typeof col.wpx === "number" && Number.isFinite(col.wpx) && col.wpx > 0) return col.wpx / 7.6;
+  return undefined;
+}
+
 /** 文件不是工作簿、或者已经损坏时抛出异常 */
 export function parseWorkbook(buffer: ArrayBuffer): { sheets: Sheet[]; truncated: boolean } {
   // 解析库见到文字内容会当成 CSV 去读，一个顶着 xlsx 后缀的文本文件也能「读成功」。先认一下文件头
   if (!isWorkbook(buffer)) throw new Error("不是 Excel 工作簿");
-  const workbook = XLSX.read(buffer, { type: "array", cellDates: true, dense: true });
+  // cellStyles: true 让 SheetJS 一并读取列宽（!cols）
+  const workbook = XLSX.read(buffer, { type: "array", cellDates: true, dense: true, cellStyles: true });
   let truncated = false;
   const sheets: Sheet[] = [];
 
   workbook.SheetNames.forEach((name, index) => {
     // 隐藏的工作表不显示
     if (workbook.Workbook?.Sheets?.[index]?.Hidden) return;
-    const sheet = workbook.Sheets[name] as { "!data"?: XLSX.CellObject[][]; "!cols"?: XLSX.ColInfo[] } | undefined;
+    const sheet = workbook.Sheets[name] as { "!data"?: (XLSX.CellObject[] | undefined)[]; "!cols"?: (XLSX.ColInfo | undefined)[] } | undefined;
     const data = sheet?.["!data"] ?? [];
     if (data.length > SHEET_PREVIEW_ROWS) truncated = true;
-    const rows = data.slice(0, SHEET_PREVIEW_ROWS).map((row) => {
+    // dense 模式下整行空白或空白单元格在数组里是稀疏空洞，按索引遍历补齐，避免 .map() 保留空洞
+    const rowCount = Math.min(data.length, SHEET_PREVIEW_ROWS);
+    const rows: Cell[][] = [];
+    for (let r = 0; r < rowCount; r++) {
+      const row = data[r];
+      if (!row) {
+        rows.push([]);
+        continue;
+      }
       if (row.length > SHEET_PREVIEW_COLS) truncated = true;
-      return row.slice(0, SHEET_PREVIEW_COLS).map(toCell);
-    });
-    const widths = sheet?.["!cols"]?.map((col) => col.wch).filter((width): width is number => typeof width === "number");
-    sheets.push(widths && widths.length > 0 ? { name, rows, widths } : { name, rows });
+      const colCount = Math.min(row.length, SHEET_PREVIEW_COLS);
+      const cells: Cell[] = new Array(colCount);
+      for (let c = 0; c < colCount; c++) {
+        cells[c] = toCell(row[c]);
+      }
+      rows.push(cells);
+    }
+
+    const rawCols = sheet?.["!cols"];
+    let widths: (number | undefined)[] | undefined;
+    if (rawCols && rawCols.length > 0) {
+      const colLimit = Math.min(rawCols.length, SHEET_PREVIEW_COLS);
+      const mapped: (number | undefined)[] = new Array(colLimit);
+      let hasAny = false;
+      for (let c = 0; c < colLimit; c++) {
+        const w = colChars(rawCols[c]);
+        mapped[c] = w;
+        if (w !== undefined) hasAny = true;
+      }
+      if (hasAny) widths = mapped;
+    }
+
+    sheets.push(widths ? { name, rows, widths } : { name, rows });
   });
 
   return { sheets, truncated };

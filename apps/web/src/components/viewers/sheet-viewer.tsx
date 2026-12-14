@@ -37,7 +37,7 @@ export function colName(index: number): string {
   return out;
 }
 
-function colWidth(widths: number[] | undefined, col: number, rows: Cell[][]): number | undefined {
+function colWidth(widths: (number | undefined)[] | undefined, col: number, rows: Cell[][]): number | undefined {
   const declared = widths?.[col];
   if (declared !== undefined) return clamp(declared * 7.6 + 16, 56, 460);
   let max = 6;
@@ -58,7 +58,7 @@ export interface GridCellRef {
 
 interface DataGridProps {
   rows: Cell[][];
-  widths?: number[];
+  widths?: (number | undefined)[];
   /** 开头几行是表头：加粗 */
   freeze?: number;
   selected: GridCellRef;
@@ -70,7 +70,7 @@ const HEAD_BG = "bg-[#f6f4f0] font-semibold text-ink-text";
 
 /** 白纸上的表格：行号列和列标吸顶，可以点选，也可以用方向键移动。 */
 export function DataGrid({ rows, widths, freeze = 1, selected, onSelect }: DataGridProps) {
-  const cols = Math.max(1, ...rows.map((row) => row.length));
+  const cols = rows.reduce((max, row) => Math.max(max, row?.length ?? 0), 1);
   // 空白的行列也画出来，看起来才像一张表格而不是一小块
   const totalCols = Math.max(cols, 9);
   const totalRows = Math.max(rows.length, 32);
@@ -79,7 +79,7 @@ export function DataGrid({ rows, widths, freeze = 1, selected, onSelect }: DataG
   const filler = Math.max(96, 640 / (totalCols - cols) || 96);
 
   const move = (r: number, c: number) => {
-    const next = { r: clamp(r, 0, rows.length - 1), c: clamp(c, 0, cols - 1) };
+    const next = { r: clamp(r, 0, Math.max(0, rows.length - 1)), c: clamp(c, 0, cols - 1) };
     onSelect(next);
     document.getElementById(`cell-${next.r}-${next.c}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
@@ -120,7 +120,7 @@ export function DataGrid({ rows, widths, freeze = 1, selected, onSelect }: DataG
                 "sticky top-0 z-20 h-6 border-r border-b border-[rgba(20,18,15,.16)] bg-[#f1efeb] text-center font-mono text-[11px] font-medium text-ink-text/55 select-none",
                 c === selected.c && "bg-[#f8e7cb] text-[#7a5212]",
               )}
-              style={{ width: c < cols ? widthsPx[c] : filler }}
+              style={{ width: c < cols ? widthsPx[c] : filler, minWidth: c < cols ? widthsPx[c] : filler }}
             >
               {colName(c)}
             </th>

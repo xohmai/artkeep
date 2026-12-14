@@ -75,10 +75,10 @@ export function useArtifact(id: string) {
 }
 
 /** 取一个文件的内容。图片、音视频、PDF 不用取，预览器直接用内容地址；不用取的类型不会发请求 */
-export function useFileContent(file: ArtifactFile | null | undefined, access?: SharedAccess) {
+export function useFileContent(file: ArtifactFile | null | undefined, access?: SharedAccess, files?: ArtifactFile[]) {
   return useQuery({
     queryKey: queryKeys.fileContent(access?.token ?? "", file?.contentId ?? ""),
-    queryFn: ({ signal }) => loadContent(file!, access, signal),
+    queryFn: ({ signal }) => loadContent(file!, access, signal, files),
     enabled: Boolean(file?.contentId) && needsLoading(file?.kind ?? "other"),
     staleTime: Infinity,
     // Word 文件是整个放在缓存里的，看一会儿就放掉

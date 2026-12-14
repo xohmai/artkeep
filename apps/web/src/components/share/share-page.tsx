@@ -217,7 +217,7 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
   const [mode, setMode] = useState<PreviewMode>("rendered");
   const file = files.find((item) => item.path === path) ?? main;
   // 网页文件的「在新窗口打开」要拿到正文。预览器取的是同一份内容，这里不会多发请求
-  const content = useFileContent(file, access).data;
+  const content = useFileContent(file, access, files).data;
   const html = file?.kind === "html" && content?.kind === "html" ? content.html : null;
   const activeChip = useRef<HTMLButtonElement>(null);
 
@@ -403,7 +403,7 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
           </div>
 
           <div className="min-h-0 flex-1 bg-ink-950">
-            {file && <FileViewer key={file.id} file={file} mode={mode} access={access} onDownload={data.allowDownload ? () => onDownload(file) : undefined} />}
+            {file && <FileViewer key={file.id} file={file} files={files} mode={mode} access={access} onDownload={data.allowDownload ? () => onDownload(file) : undefined} />}
             {!file && (
               <div className="grid h-full place-items-center px-6 text-center">
                 <p className="text-sm text-fg-2">这个工件没有留下文件</p>

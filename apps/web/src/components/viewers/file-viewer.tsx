@@ -18,6 +18,8 @@ const MarkdownViewer = lazy(() => import("./markdown-viewer").then((module) => (
 
 interface FileViewerProps {
   file: ArtifactFile;
+  /** 同版本的全部文件：多文件 HTML 预览用来解析相对路径的样式、脚本和图片 */
+  files?: ArtifactFile[];
   /** Markdown、CSV、JSON 可以在「渲染」和「原文」之间切换 */
   mode?: PreviewMode;
   /** 不传就不给下载入口，比如仅在线查看的分享链接 */
@@ -26,8 +28,8 @@ interface FileViewerProps {
   access?: SharedAccess;
 }
 
-export function FileViewer({ file, mode = "rendered", onDownload, access }: FileViewerProps) {
-  const query = useFileContent(file, access);
+export function FileViewer({ file, files, mode = "rendered", onDownload, access }: FileViewerProps) {
+  const query = useFileContent(file, access, files);
   const content = query.data ?? null;
   const src = contentUrl(file, access);
   const fallback = (reason?: FallbackReason) => <FallbackViewer file={file} reason={reason} onDownload={onDownload} />;

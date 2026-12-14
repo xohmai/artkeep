@@ -320,6 +320,23 @@ describe("命令行", () => {
     const old = await site.cli(["get", reportId, "-v", "1", "--out", path.join(out, "v1")]);
     assert.equal(old.code, 0, old.stderr);
     assert.equal(read(path.join(out, "v1", "data.csv")), "月份,收入\n1月,100\n2月,112\n");
+
+    const oneJson = json(await site.cli(["get", reportId, "--path", "assets/notes.md", "--out", path.join(out, "notes-json.md"), "--json"]));
+    assert.equal(oneJson.id, reportId);
+    assert.equal(oneJson.version, 2);
+    assert.equal(oneJson.path, "assets/notes.md");
+    assert.equal(oneJson.out, path.join(out, "notes-json.md"));
+    assert.equal(read(oneJson.out), "# 备注\n\n数据来自财务系统。\n");
+
+    const allJson = json(await site.cli(["get", reportId, "--out", path.join(out, "v2-json"), "--json"]));
+    assert.equal(allJson.id, reportId);
+    assert.equal(allJson.version, 2);
+    assert.equal(allJson.fileCount, 5);
+    assert.equal(allJson.out, path.join(out, "v2-json"));
+
+    const textJson = json(await site.cli(["get", reportId, "--path", "assets/notes.md", "--json"]));
+    assert.equal(textJson.path, "assets/notes.md");
+    assert.equal(textJson.content, "# 备注\n\n数据来自财务系统。\n");
   });
 
   it("工件、版本、文件不存在时各说各的原因；路径里不能有 ..", async () => {

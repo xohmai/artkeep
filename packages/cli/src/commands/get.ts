@@ -80,13 +80,24 @@ export function addGetCommand(program: Command): void {
     if (file && options.out) {
       const target = targetFor(options.out, file);
       await client.downloadFile(contentOf(file), target);
+      if (wantsJson(command)) {
+        printJson({ id: artifact.id, version: version.number, path: file.path, size: file.size, out: target });
+        return;
+      }
       out(`已经下载到 ${target}`);
       return;
     }
     if (options.out) {
       const dir = path.resolve(options.out);
+      const saved: { path: string; size: number; out: string }[] = [];
       for (const item of version.files) {
-        await client.downloadFile(contentOf(item), safeResolveInside(dir, item.path));
+        const dest = safeResolveInside(dir, item.path);
+        await client.downloadFile(contentOf(item), dest);
+        saved.push({ path: item.path, size: item.size, out: dest });
+      }
+      if (wantsJson(command)) {
+        printJson({ id: artifact.id, version: version.number, out: dir, fileCount: saved.length, files: saved });
+        return;
       }
       out(`已经把 v${version.number} 的 ${version.files.length} 个文件下载到 ${dir}`);
       return;
@@ -97,7 +108,12 @@ export function addGetCommand(program: Command): void {
       if (!isPrintable(file)) {
         throw new CliError(`「${file.path}」是 ${file.kind} 类型的文件，没法当成文字打印。请用 --out <文件名> 下载`, "not_text");
       }
-      process.stdout.write(await client.fileText(contentOf(file), PRINT_LIMIT));
+      const content = await client.fileText(contentOf(file), PRINT_LIMIT);
+      if (wantsJson(command)) {
+        printJson({ id: artifact.id, version: version.number, path: file.path, size: file.size, kind: file.kind, content });
+        return;
+      }
+      process.stdout.write(content);
       return;
     }
 
