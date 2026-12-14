@@ -122,7 +122,7 @@ pnpm start          # 启动服务端，打开 http://localhost:8787
 
 服务端直接从源码运行，不需要编译。开发的时候前后端分开跑：`pnpm dev:server` 起服务端，`pnpm dev` 起网页的开发服务器（接口请求会转发到 `8787`）。
 
-发布到 npm 之前，命令行可以这样从源码安装：
+如果要从源码安装命令行：
 
 ```bash
 pnpm --filter artkeep build && npm install -g ./packages/cli

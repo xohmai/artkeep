@@ -27,6 +27,7 @@ const TYPES: Record<string, string> = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf",
+  ".wasm": "application/wasm",
   ".webmanifest": "application/manifest+json",
 };
 

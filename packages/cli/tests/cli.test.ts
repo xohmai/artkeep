@@ -451,12 +451,23 @@ describe("命令行", () => {
     assert.match(gone.stderr, /工件不存在/);
   });
 
-  it("退出登录删掉本机的凭证", async () => {
+  it("delete 支持子命令连接参数和 --json", async () => {
+    const note = path.join(site.dir, "to-delete.txt");
+    fs.writeFileSync(note, "bye\n");
+    const created = json(await site.cli(["publish", note, "--title", "待删测试", "--json"]));
+    const deleted = json(
+      await site.cli(["delete", created.id, "--server", site.base, "--token", site.key, "--yes", "--json"], NO_LOGIN),
+    );
+    assert.deepEqual(deleted, { ok: true, id: created.id, title: "待删测试" });
+    assert.equal((await site.api("GET", `/artifacts/${created.id}`)).status, 404);
+  });
+
+  it("退出登录删掉本机的凭证，也支持 --json", async () => {
     const login = await site.cli(["login", "--server", site.base, "--token", site.key], NO_LOGIN);
     assert.equal(login.code, 0, login.stderr);
     assert.ok(fs.existsSync(configFile));
-    const result = await site.cli(["logout"], NO_LOGIN);
-    assert.equal(result.code, 0, result.stderr);
+    const result = json(await site.cli(["logout", "--json"], NO_LOGIN));
+    assert.deepEqual(result, { ok: true, removed: true, envTokenSet: false });
     assert.equal(fs.existsSync(configFile), false);
   });
 });

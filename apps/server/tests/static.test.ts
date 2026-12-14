@@ -18,6 +18,7 @@ describe("静态网页", () => {
     writeFileSync(join(webDir, "index.html"), INDEX);
     writeFileSync(join(webDir, "assets", "app.abc123.js"), "console.log('app')");
     writeFileSync(join(webDir, "favicon.svg"), "<svg/>");
+    writeFileSync(join(webDir, "decoder.wasm"), new Uint8Array([0x00, 0x61, 0x73, 0x6d]));
   });
 
   afterEach(() => {
@@ -53,6 +54,10 @@ describe("静态网页", () => {
       const icon = await guest.get("/favicon.svg");
       assert.equal(icon.headers.get("content-type"), "image/svg+xml");
       assert.equal(icon.headers.get("cache-control"), "public, max-age=3600");
+
+      const wasm = await guest.get("/decoder.wasm");
+      assert.equal(wasm.status, 200);
+      assert.equal(wasm.headers.get("content-type"), "application/wasm");
     } finally {
       server.close();
     }

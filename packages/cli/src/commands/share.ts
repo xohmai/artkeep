@@ -127,23 +127,33 @@ export function addShareCommands(program: Command): void {
     for (const item of result) out(`  ${item.url}`);
   });
 
-  program
-    .command("delete")
-    .argument("<id>", "工件 ID")
-    .description("删除工件。所有版本、文件、评论和分享链接一并删除，没法恢复")
-    .option("--yes", "不用再问我，直接删")
-    .action(async (id: string, _options: unknown, command: Command) => {
-      const options = settingsOf<DeleteOptions>(command);
-      const client = new ArtkeepClient(resolveAuth(overridesOf(command)));
-      const { artifact } = await client.get(id);
-      if (!options.yes) {
-        const ok = await confirm(`删除「${artifact.title}」？它有 ${artifact.versions.length} 个版本，删了没法恢复`);
-        if (!ok) {
-          out("没有删除");
+  addConnectionOptions(
+    program
+      .command("delete")
+      .argument("<id>", "工件 ID")
+      .description("删除工件。所有版本、文件、评论和分享链接一并删除，没法恢复")
+      .option("--yes", "不用再问我，直接删")
+      .option(JSON_FLAG, JSON_HELP),
+  ).action(async (id: string, _options: unknown, command: Command) => {
+    const options = settingsOf<DeleteOptions>(command);
+    const client = new ArtkeepClient(resolveAuth(overridesOf(command)));
+    const { artifact } = await client.get(id);
+    if (!options.yes) {
+      const ok = await confirm(`删除「${artifact.title}」？它有 ${artifact.versions.length} 个版本，删了没法恢复`);
+      if (!ok) {
+        if (wantsJson(command)) {
+          printJson({ ok: false, deleted: false, id: artifact.id, title: artifact.title });
           return;
         }
+        out("没有删除");
+        return;
       }
-      await client.deleteArtifact(artifact.id);
-      out(`已经删除「${artifact.title}」`);
-    });
+    }
+    await client.deleteArtifact(artifact.id);
+    if (wantsJson(command)) {
+      printJson({ ok: true, id: artifact.id, title: artifact.title });
+      return;
+    }
+    out(`已经删除「${artifact.title}」`);
+  });
 }

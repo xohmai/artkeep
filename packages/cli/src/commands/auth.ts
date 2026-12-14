@@ -70,14 +70,21 @@ export function addAuthCommands(program: Command): void {
       );
     });
 
-  addConnectionOptions(program.command("logout").description("退出登录：删掉本机保存的凭证")).action(
-    async (_options: unknown, command: Command) => {
-      const removed = clearConfig(overridesOf(command).configPath);
-      out(removed ? "已经退出登录，本机保存的凭证已删除" : "本机没有保存登录凭证");
-      out("这把密钥本身还有效。不想让它继续有效的话，请到管理后台的「API 密钥」里吊销");
-      if (process.env.ARTKEEP_TOKEN) out("注意：环境变量 ARTKEEP_TOKEN 还设着，它仍然会被用到");
-    },
-  );
+  addConnectionOptions(
+    program
+      .command("logout")
+      .description("退出登录：删掉本机保存的凭证")
+      .option(JSON_FLAG, JSON_HELP),
+  ).action(async (_options: unknown, command: Command) => {
+    const removed = clearConfig(overridesOf(command).configPath);
+    if (wantsJson(command)) {
+      printJson({ ok: true, removed, envTokenSet: Boolean(process.env.ARTKEEP_TOKEN) });
+      return;
+    }
+    out(removed ? "已经退出登录，本机保存的凭证已删除" : "本机没有保存登录凭证");
+    out("这把密钥本身还有效。不想让它继续有效的话，请到管理后台的「API 密钥」里吊销");
+    if (process.env.ARTKEEP_TOKEN) out("注意：环境变量 ARTKEEP_TOKEN 还设着，它仍然会被用到");
+  });
 
   addConnectionOptions(
     program

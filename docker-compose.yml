@@ -10,7 +10,7 @@ services:
     environment:
       # 通过别的域名或端口访问（比如放在反向代理后面）时一定要设：
       # 登录和上传的来源校验、CLI 登录时打开的授权页地址都靠它
-      ARTKEEP_ORIGIN: http://localhost:8787
+      # ARTKEEP_ORIGIN: https://artkeep.example.com
       # 放在反向代理后面时打开，客户端地址和协议改从转发头里取
       # ARTKEEP_TRUST_PROXY: "1"
       # 签名用的密钥，64 位十六进制。不设的话在数据目录里自动生成一个
