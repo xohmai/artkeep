@@ -1,0 +1,46 @@
+{
+  "name": "@artkeep/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/copy-pdfjs-assets.mjs && vite",
+    "build": "node scripts/copy-pdfjs-assets.mjs && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@artkeep/contract": "workspace:*",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "@tanstack/react-query": "^5.108.0",
+    "@tanstack/react-router": "^1.171.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "docx-preview": "^0.4.1",
+    "lucide-react": "^1.89.0",
+    "pdfjs-dist": "^6.5.438",
+    "qrcode.react": "^4.2.0",
+    "radix-ui": "^1.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/router-plugin": "^1.170.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "事件采集服务 API",
+    "version": "1.1.0",
+    "description": "客户端事件上报接口。事件先进入缓冲队列，经清洗后写入数仓，供漏斗与留存分析使用。1.1.0 新增 /v1/events/batch 服务端批量导入端点。"
+  },
+  "servers": [
+    {
+      "url": "https://ingest.internal.example.com/v1",
+      "description": "内网采集网关"
+    }
+  ],
+  "paths": {
+    "/v1/events": {
+      "post": {
+        "summary": "上报一批事件",
+        "operationId": "ingestEvents",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["events"],
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "description": "单次最多 100 条，超过请分批发送",
+                    "items": { "$ref": "#/components/schemas/Event" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "受理成功，返回实际接收的事件数量",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": { "type": "integer", "description": "接收的事件条数" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求不合法",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/batch": {
+      "post": {
+        "summary": "服务端批量导入事件",
+        "description": "供数仓回灌与历史数据补录使用，单批上限 5000 条；队列满时返回 429，请按提示退避重试。",
+        "operationId": "ingestEventsBatch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BatchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "已入队，异步处理；用返回的 batch_id 查询进度",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch_id": { "type": "string", "description": "批次号，用于查询处理进度" },
+                    "queued": { "type": "integer", "description": "入队的事件条数" }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求不合法",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Event": {
+        "type": "object",
+        "required": ["event_name", "time"],
+        "properties": {
+          "event_name": {
+            "type": "string",
+            "description": "事件名，snake_case，如 page_view、order_pay，需与埋点字典一致"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "事件发生时间，ISO 8601，必须带时区"
+          },
+          "properties": {
+            "type": "object",
+            "description": "事件属性键值对，值支持字符串、数字与布尔",
+            "additionalProperties": { "type": ["string", "number", "boolean"] }
+          }
+        }
+      },
+      "BatchRequest": {
+        "type": "object",
+        "required": ["events"],
+        "properties": {
+          "events": {
+            "type": "array",
+            "maxItems": 5000,
+            "description": "批量导入的事件列表，按 time 升序排列可加快入库",
+            "items": { "$ref": "#/components/schemas/Event" }
+          },
+          "source": {
+            "type": "string",
+            "description": "数据来源标识，如 history-backfill、warehouse-replay"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "错误码：4001 缺少必填字段，4002 事件名不合法，4101 触发限流"
+          },
+          "message": {
+            "type": "string",
+            "description": "面向开发者的错误说明"
+          }
+        }
+      }
+    }
+  }
+}

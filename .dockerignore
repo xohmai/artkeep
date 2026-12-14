@@ -1,0 +1,26 @@
+# 构建镜像时用不着的东西
+.git
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/coverage
+
+# pdf.js 的资源在构建网页时自己会拷过来
+apps/web/public/pdfjs
+
+# 本地开发时的数据，不能打进镜像
+apps/server/data
+
+# 命令行的测试产物
+packages/cli/*.tmp.mjs
+
+.env
+.env.*
+**/.env
+**/.env.*
+*.log
+
+# 仓库里的宣传页和编辑器配置
+site
+.vscode
+.idea

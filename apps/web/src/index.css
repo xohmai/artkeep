@@ -1,0 +1,643 @@
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/noto-sans-sc";
+@import "@fontsource-variable/noto-serif-sc";
+@import "tailwindcss";
+/* 演示用的原始文件（Markdown、HTML、SVG 等）不参与类名扫描 */
+@source not "./mocks/contents/raw";
+
+/* ---------------------------------------------------------------------------
+   设计令牌：沿用官网落地页「墨石 + 铜琥珀」
+   深色那一套写在 :root 上；浅色主题在 html[data-theme="light"] 里整体覆盖同名变量。
+   .keep-dark 用在「不管什么主题都保持深色」的局部（缩略图里的编辑器、终端卡片），
+   它把同一套深色变量在子树里再声明一遍，里面就不再跟随主题。
+   --------------------------------------------------------------------------- */
+:root,
+.keep-dark {
+  color-scheme: dark;
+  /* 浅色主题下这个区域仍是深色：没有单独指定颜色的文字要跟着深色主题的前景色，
+     否则会继承外面的墨色字，压在深色底上看不见 */
+  color: var(--foreground);
+
+  /* 墨石：背景从深到浅 */
+  --ink-950: #080706;
+  --ink-900: #0e0d0b;
+  --ink-850: #12100d;
+  --ink-800: #151310;
+  --ink-750: #1a1713;
+  --ink-700: #1d1a15;
+  --ink-650: #242019;
+  --ink-600: #2c271f;
+  --ink-550: #37312a;
+
+  /* 纸白：文字、文档页 */
+  --paper: #f3eee4;
+  --paper-2: #fbf8f1;
+  --paper-3: #ffffff;
+  --ink-text: #14120f;
+
+  /* 铜琥珀：唯一的强调色 */
+  --copper-100: #f9e2bb;
+  --copper-200: #f0bf7c;
+  --copper-300: #e0a14e;
+  --copper-400: #cd8b36;
+  --copper-500: #b77c33;
+  --copper-600: #8f5c1f;
+  --copper-700: #6b4310;
+
+  /* 功能色：同样偏暖，不抢铜琥珀 */
+  --success: #93c47d;
+  --success-deep: #4f7d3f;
+  --danger: #e46e60;
+  --danger-deep: #a23f35;
+  --info: #8fb8c4;
+  /* 代码高亮里的函数名 */
+  --code-fn: #c9b8f0;
+
+  /* 文字与线条 */
+  --text: var(--paper);
+  --text-2: rgba(243, 238, 228, 0.7);
+  --text-3: rgba(243, 238, 228, 0.5);
+  --text-4: rgba(243, 238, 228, 0.3);
+  --line: rgba(243, 238, 228, 0.09);
+  --line-2: rgba(243, 238, 228, 0.16);
+  --line-3: rgba(243, 238, 228, 0.28);
+  --copper-line: rgba(224, 161, 78, 0.42);
+  --copper-wash: rgba(224, 161, 78, 0.1);
+  --copper-wash-2: rgba(224, 161, 78, 0.18);
+  --brand-stroke: #f3eee4;
+  --scrim: rgba(0, 0, 0, 0.7);
+  --scrollbar: rgba(243, 238, 228, 0.16);
+  --scrollbar-hover: rgba(243, 238, 228, 0.28);
+  --code-bg: rgba(243, 238, 228, 0.06);
+  --glow: rgba(224, 161, 78, 0.07);
+  /* 当文字用的铜琥珀：浅色下要压暗才看得清，所以和底色用的分开 */
+  --copper-text: #f0bf7c;
+  --copper-text-bright: #f9e2bb;
+  --copper-text-dim: #e0a14e;
+
+  /* 语义令牌：组件只用这一层 */
+  --background: var(--ink-900);
+  --foreground: var(--text);
+  --card: var(--ink-800);
+  --card-foreground: var(--text);
+  --popover: #1b1813;
+  --popover-foreground: var(--text);
+  --primary: var(--copper-300);
+  --primary-hover: var(--copper-200);
+  --primary-foreground: var(--ink-text);
+  --secondary: var(--ink-700);
+  --secondary-hover: var(--ink-650);
+  --secondary-foreground: var(--text);
+  --muted: var(--ink-750);
+  --muted-hover: var(--ink-700);
+  --muted-foreground: var(--text-3);
+  --accent: rgba(224, 161, 78, 0.12);
+  --accent-hover: rgba(224, 161, 78, 0.2);
+  --accent-foreground: var(--copper-200);
+  --destructive: var(--danger);
+  --destructive-foreground: #1a0c0a;
+  --border: var(--line);
+  --input: var(--line-2);
+  --ring: var(--copper-300);
+
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --ease-brand: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 12px 32px -20px rgba(0, 0, 0, 0.9);
+  --shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(243, 238, 228, 0.07);
+  --shadow-dialog: 0 48px 120px -24px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(243, 238, 228, 0.07);
+  /* 纸页、缩略图和卡片悬停：浅色下阴影要轻很多 */
+  --shadow-page: 0 18px 50px -18px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(243, 238, 228, 0.06);
+  --shadow-thumb: 0 16px 36px -14px rgba(0, 0, 0, 0.9);
+  --shadow-card-hover: 0 28px 56px -26px rgba(0, 0, 0, 0.95);
+}
+
+/* ---------------------------------------------------------------------------
+   浅色主题：暖纸底 + 墨色字。墨石色阶在这里反过来表示「纸面」，
+   数字越大越接近页面底色，所以原来按深色写的类名不用改。
+   --------------------------------------------------------------------------- */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --ink-950: #e6dfd1;
+  --ink-900: #f3efe6;
+  --ink-850: #ebe6da;
+  --ink-800: #fbf9f3;
+  --ink-750: #e5dfd2;
+  --ink-700: #ece7db;
+  --ink-650: #d8d1c2;
+  --ink-600: #c9c0af;
+  --ink-550: #b3a996;
+
+  --paper: #ffffff;
+  --paper-2: #f6f2e9;
+  --paper-3: #ffffff;
+
+  --text: #1b1813;
+  --text-2: rgba(27, 24, 19, 0.76);
+  --text-3: rgba(27, 24, 19, 0.56);
+  --text-4: rgba(27, 24, 19, 0.38);
+  --line: rgba(27, 24, 19, 0.1);
+  --line-2: rgba(27, 24, 19, 0.17);
+  --line-3: rgba(27, 24, 19, 0.3);
+  --copper-line: rgba(154, 96, 24, 0.42);
+  --copper-wash: rgba(176, 108, 32, 0.1);
+  --copper-wash-2: rgba(176, 108, 32, 0.18);
+  --copper-text: #7d4f10;
+  --copper-text-bright: #5d3a0b;
+  --copper-text-dim: #9a6014;
+  --code-fn: #6d4fc4;
+  --brand-stroke: #14120f;
+  --scrim: rgba(40, 32, 20, 0.42);
+  --scrollbar: rgba(27, 24, 19, 0.2);
+  --scrollbar-hover: rgba(27, 24, 19, 0.34);
+  --code-bg: rgba(27, 24, 19, 0.05);
+  --glow: rgba(224, 161, 78, 0.1);
+
+  --success: #3d7a2c;
+  --danger: #c8443a;
+  --info: #2f6f85;
+
+  --popover: #fffdf8;
+  --accent: rgba(176, 108, 32, 0.1);
+  --accent-hover: rgba(176, 108, 32, 0.18);
+  --destructive-foreground: #fffaf7;
+  --ring: #c58a33;
+
+  --shadow-card: 0 1px 2px rgba(60, 45, 20, 0.05), 0 12px 32px -24px rgba(60, 45, 20, 0.35);
+  --shadow-pop: 0 12px 36px -12px rgba(60, 45, 20, 0.3), 0 0 0 1px rgba(27, 24, 19, 0.09);
+  --shadow-dialog: 0 32px 90px -28px rgba(60, 45, 20, 0.45), 0 0 0 1px rgba(27, 24, 19, 0.09);
+  --shadow-page: 0 14px 36px -18px rgba(70, 52, 22, 0.38), 0 0 0 1px rgba(27, 24, 19, 0.1);
+  --shadow-thumb: 0 10px 24px -14px rgba(70, 52, 22, 0.4), 0 0 0 1px rgba(27, 24, 19, 0.07);
+  --shadow-card-hover: 0 20px 44px -26px rgba(60, 45, 20, 0.45);
+}
+
+@theme inline {
+  --font-sans: "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: "Noto Serif SC Variable", "Noto Serif SC", "Songti SC", "Source Han Serif SC", "SimSun", serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-hover: var(--muted-hover);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-850: var(--ink-850);
+  --color-ink-800: var(--ink-800);
+  --color-ink-750: var(--ink-750);
+  --color-ink-700: var(--ink-700);
+  --color-ink-650: var(--ink-650);
+  --color-ink-600: var(--ink-600);
+  --color-ink-550: var(--ink-550);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-ink-text: var(--ink-text);
+  --color-copper-100: var(--copper-100);
+  --color-copper-200: var(--copper-200);
+  --color-copper-300: var(--copper-300);
+  --color-copper-400: var(--copper-400);
+  --color-copper-500: var(--copper-500);
+  --color-copper-600: var(--copper-600);
+  --color-copper-700: var(--copper-700);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-fg-4: var(--text-4);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-line-3: var(--line-3);
+  --color-copper-line: var(--copper-line);
+  --color-copper-wash: var(--copper-wash);
+  --color-copper-wash-2: var(--copper-wash-2);
+  --color-copper-text: var(--copper-text);
+  --color-copper-text-bright: var(--copper-text-bright);
+  --color-copper-text-dim: var(--copper-text-dim);
+  --color-code-fn: var(--code-fn);
+  --color-scrim: var(--scrim);
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-dialog: var(--shadow-dialog);
+  --shadow-page: var(--shadow-page);
+  --shadow-thumb: var(--shadow-thumb);
+  --shadow-card-hover: var(--shadow-card-hover);
+
+  --ease-brand: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-fade-in: fade-in 0.2s var(--ease-brand) both;
+  --animate-rise-in: rise-in 0.35s var(--ease-brand) both;
+  --animate-overlay-in: fade-in 0.2s ease-out both;
+  --animate-dialog-in: dialog-in 0.28s var(--ease-brand) both;
+  --animate-pop-in: pop-in 0.16s var(--ease-brand) both;
+  --animate-sheet-in: sheet-in 0.32s var(--ease-brand) both;
+  --animate-drawer-in: drawer-in 0.32s var(--ease-brand) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-bar-in: bar-in 0.5s var(--ease-brand) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.97) translateY(-2px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes drawer-in {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  @keyframes bar-in {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   基础
+   --------------------------------------------------------------------------- */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    background-image: radial-gradient(1100px 520px at 50% -8%, var(--glow), transparent 62%);
+    background-repeat: no-repeat;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    font-feature-settings: "tnum" 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: rgba(224, 161, 78, 0.32);
+    color: var(--text);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  /* 细滚动条，轨道透明，悬停时才变亮 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-hover);
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+}
+
+
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 类型图标：颜色来自内联的 --kind；浅色底上把它压暗一档才看得清 */
+.kind-icon,
+.kind-color {
+  --kind-fg: var(--kind);
+  color: var(--kind-fg);
+}
+.kind-icon {
+  background-color: color-mix(in srgb, var(--kind-fg) 11%, transparent);
+  border-color: color-mix(in srgb, var(--kind-fg) 24%, transparent);
+}
+html[data-theme="light"] :is(.kind-icon, .kind-color) {
+  --kind-fg: color-mix(in srgb, var(--kind) 56%, #1b1813);
+}
+.keep-dark :is(.kind-icon, .kind-color) {
+  --kind-fg: var(--kind);
+}
+
+/* 文档页上的文字与滚动条：白纸环境单独一套 */
+.paper-scope {
+  color: var(--ink-text);
+  scrollbar-color: rgba(20, 18, 15, 0.22) transparent;
+}
+.paper-scope ::selection {
+  background: rgba(224, 161, 78, 0.42);
+  color: var(--ink-text);
+}
+.paper-scope *::-webkit-scrollbar-thumb {
+  background: rgba(20, 18, 15, 0.2);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Word 文档：渲染库自带灰底和外边距，这里换成和 PDF 一样的白纸 */
+.docx-paper .docx-wrapper {
+  background: transparent;
+  padding: 0;
+}
+.docx-paper .docx-wrapper > section.docx {
+  box-shadow: var(--shadow-page);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 28px;
+}
+
+/* 一行省略 */
+.truncate-1 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+.truncate-2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.truncate-3 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Markdown 渲染：阅读版式
+   --------------------------------------------------------------------------- */
+.md-body {
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.md-body > :first-child {
+  margin-top: 0;
+}
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  margin: 1.7em 0 0.6em;
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.md-body h1 {
+  margin-top: 0;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-serif);
+  font-size: 26px;
+}
+.md-body h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+.md-body h3 {
+  font-size: 15.5px;
+}
+.md-body p,
+.md-body ul,
+.md-body ol,
+.md-body blockquote,
+.md-body pre {
+  margin: 0 0 1em;
+}
+.md-body ul,
+.md-body ol {
+  padding-left: 1.6em;
+}
+.md-body ul {
+  list-style: disc;
+}
+.md-body ol {
+  list-style: decimal;
+}
+.md-body li {
+  margin: 0.3em 0;
+}
+.md-body li::marker {
+  color: var(--text-4);
+}
+.md-body li > ul,
+.md-body li > ol {
+  margin: 0.3em 0;
+}
+.md-body a {
+  color: var(--copper-text);
+  text-decoration: underline;
+  text-decoration-color: rgba(224, 161, 78, 0.35);
+  text-underline-offset: 3px;
+}
+.md-body a:hover {
+  text-decoration-color: currentColor;
+}
+.md-body strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.md-body code {
+  padding: 0.1em 0.38em;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--code-bg);
+  color: var(--copper-text-bright);
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+}
+.md-body pre {
+  margin: 0;
+}
+.md-body pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+.md-body blockquote {
+  padding: 0.2em 0 0.2em 1em;
+  border-left: 2px solid var(--copper-400);
+  color: var(--text-3);
+}
+.md-body blockquote p:last-child {
+  margin-bottom: 0;
+}
+.md-body table {
+  margin: 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.md-body th,
+.md-body td {
+  padding: 6px 12px;
+  border: 1px solid var(--line-2);
+  text-align: left;
+}
+.md-body th {
+  background: var(--code-bg);
+  color: var(--text);
+  font-weight: 600;
+}
+.md-body tr:hover td {
+  background: rgba(127, 108, 76, 0.06);
+}
+.md-body hr {
+  margin: 1.8em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.md-body img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.md-body input[type="checkbox"] {
+  margin-right: 0.45em;
+  accent-color: var(--copper-300);
+  vertical-align: -0.1em;
+}
+.md-body .contains-task-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* 占满一屏：手机浏览器的地址栏会收放，dvh 更准；不支持时退回 vh */
+@layer components {
+  .fill-viewport {
+    height: 100vh;
+    height: 100dvh;
+  }
+  /* 比一屏略高（扣掉 3.5rem 的顶栏后再多出 1rem）：滚动条从第一帧就在，
+     内容加载完页面变长时，不会因为滚动条出现而把布局挤窄 */
+  .keep-scrollbar {
+    min-height: calc(100vh - 2.5rem);
+    min-height: calc(100dvh - 2.5rem);
+  }
+}

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 720 360" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+  <rect width="720" height="360" fill="#fbf8f1"/>
+  <text x="90" y="42" font-size="20" font-weight="600" fill="#14120f">Q4 各区域营收（万元）</text>
+  <line x1="90" y1="111" x2="690" y2="111" stroke="rgba(20,18,15,0.08)"/>
+  <line x1="90" y1="174" x2="690" y2="174" stroke="rgba(20,18,15,0.08)"/>
+  <line x1="90" y1="237" x2="690" y2="237" stroke="rgba(20,18,15,0.08)"/>
+  <text x="80" y="304" font-size="12" fill="#8a8378" text-anchor="end">0</text>
+  <text x="80" y="241" font-size="12" fill="#8a8378" text-anchor="end">400</text>
+  <text x="80" y="178" font-size="12" fill="#8a8378" text-anchor="end">800</text>
+  <text x="80" y="115" font-size="12" fill="#8a8378" text-anchor="end">1,200</text>
+  <rect x="118" y="98" width="64" height="202" rx="3" fill="#b77c33"/>
+  <rect x="238" y="149" width="64" height="151" rx="3" fill="#e0a14e"/>
+  <rect x="358" y="185" width="64" height="115" rx="3" fill="#e0a14e"/>
+  <rect x="478" y="239" width="64" height="61" rx="3" fill="#e0a14e"/>
+  <rect x="598" y="266" width="64" height="34" rx="3" fill="#e0a14e"/>
+  <text x="150" y="88" font-size="13" font-weight="600" fill="#14120f" text-anchor="middle">1,284</text>
+  <text x="270" y="139" font-size="13" font-weight="600" fill="#14120f" text-anchor="middle">962</text>
+  <text x="390" y="175" font-size="13" font-weight="600" fill="#14120f" text-anchor="middle">731</text>
+  <text x="510" y="229" font-size="13" font-weight="600" fill="#14120f" text-anchor="middle">388</text>
+  <text x="630" y="256" font-size="13" font-weight="600" fill="#14120f" text-anchor="middle">214</text>
+  <line x1="90" y1="300" x2="690" y2="300" stroke="rgba(20,18,15,0.35)" stroke-width="1.5"/>
+  <text x="150" y="324" font-size="14" fill="#14120f" text-anchor="middle">华东</text>
+  <text x="270" y="324" font-size="14" fill="#14120f" text-anchor="middle">华南</text>
+  <text x="390" y="324" font-size="14" fill="#14120f" text-anchor="middle">华北</text>
+  <text x="510" y="324" font-size="14" fill="#14120f" text-anchor="middle">西南</text>
+  <text x="630" y="324" font-size="14" fill="#14120f" text-anchor="middle">东北</text>
+  <text x="150" y="344" font-size="11" fill="#8a8378" text-anchor="middle">+12.4%</text>
+  <text x="270" y="344" font-size="11" fill="#8a8378" text-anchor="middle">+8.1%</text>
+  <text x="390" y="344" font-size="11" fill="#8a8378" text-anchor="middle">−2.3%</text>
+  <text x="510" y="344" font-size="11" fill="#8a8378" text-anchor="middle">+5.6%</text>
+  <text x="630" y="344" font-size="11" fill="#8a8378" text-anchor="middle">−0.8%</text>
+</svg>

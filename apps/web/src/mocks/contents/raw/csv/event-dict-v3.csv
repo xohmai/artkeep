@@ -1,0 +1,14 @@
+event_name,trigger,properties,platform,owner,status
+page_view,页面加载完成,"page_url,load_ms",Web,林晓,上线
+button_click,用户点击核心按钮,"button_id,page_url",Web,林晓,上线
+form_submit,表单提交成功,"form_name,field_count",Web,周雨桐,上线
+order_pay,支付成功回调,"order_id,amount,pay_channel",服务端,陈航,上线
+file_upload,文件上传完成,"file_size,file_type,duration_ms",Web,高远,上线
+share_click,点击分享按钮,"share_target,content_type",Web,高远,上线
+preview_open,打开文件预览,"file_type,render_ms",Web,林晓,上线
+export_report,导出报表,"report_type,rows",服务端,陈航,上线
+invite_send,发送协作者邀请,"role,channel",服务端,周雨桐,上线
+search_submit,搜索提交,"keyword,result_count",Web,周雨桐,观察中
+search_result_click,点击搜索结果,"keyword,rank,file_type",Web,周雨桐,观察中
+search_filter,使用搜索过滤条件,"filter_name,filter_value",Web,林晓,观察中
+search_empty,搜索无结果,"keyword",Web,周雨桐,观察中

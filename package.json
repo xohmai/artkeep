@@ -1,0 +1,17 @@
+{
+  "name": "artkeep-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @artkeep/web dev",
+    "dev:server": "pnpm --filter @artkeep/server dev",
+    "build": "pnpm --filter @artkeep/web build && pnpm --filter artkeep build",
+    "start": "pnpm --filter @artkeep/server start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @artkeep/server test && pnpm --filter artkeep test"
+  }
+}

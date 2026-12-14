@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>经营周报 · 第 50 周</title>
+<style>
+  :root {
+    --ink: #0e0d0b;
+    --panel: #151310;
+    --card: #1d1a15;
+    --text: #f3eee4;
+    --text-2: rgba(243, 238, 228, .62);
+    --text-3: rgba(243, 238, 228, .44);
+    --line: rgba(243, 238, 228, .1);
+    --line-strong: rgba(243, 238, 228, .18);
+    --copper: #e0a14e;
+    --copper-hover: #f0bf7c;
+    --on-copper: #14120f;
+    --serif: "Noto Serif SC", "Songti SC", "Source Han Serif SC", serif;
+    --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 0 24px 56px;
+  }
+
+  /* 顶栏 */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--copper);
+    color: var(--on-copper);
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+  }
+  .brand-name { font-family: var(--serif); font-size: 16px; letter-spacing: .08em; }
+  .asof { color: var(--text-3); font-size: 13px; }
+
+  /* 标题区 */
+  .report-head { padding: 40px 0 28px; }
+  .report-kicker {
+    color: var(--copper);
+    font-size: 13px;
+    letter-spacing: .3em;
+    margin-bottom: 12px;
+  }
+  .report-title {
+    font-family: var(--serif);
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    margin-bottom: 10px;
+  }
+  .report-meta { color: var(--text-2); font-size: 14px; }
+
+  /* KPI 行 */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 36px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+    transition: border-color .25s var(--ease), transform .25s var(--ease);
+  }
+  .kpi:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+  .kpi-label { color: var(--text-2); font-size: 13px; margin-bottom: 8px; }
+  .kpi-value {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .kpi-unit { font-size: 14px; color: var(--text-3); margin-left: 3px; }
+  .kpi-delta { margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
+  .kpi-delta b { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .kpi-delta .up { color: var(--copper); }
+  .kpi-delta .down { color: var(--text-2); }
+
+  /* 区块 */
+  .section { margin-bottom: 36px; }
+  .section-title {
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 700;
+    padding-left: 12px;
+    border-left: 3px solid var(--copper);
+    margin-bottom: 16px;
+  }
+
+  /* 趋势图 */
+  .chart {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 20px 14px;
+  }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart-caption { color: var(--text-3); font-size: 12.5px; margin-top: 10px; }
+  .chart .grid { stroke: rgba(243, 238, 228, .1); stroke-dasharray: 3 5; }
+  .chart .mean { stroke: var(--copper); stroke-dasharray: 6 5; opacity: .75; }
+  .chart .baseline { stroke: var(--line-strong); }
+  .chart .bar { fill: rgba(224, 161, 78, .32); transition: fill .25s var(--ease); }
+  .chart .bar:hover { fill: rgba(224, 161, 78, .55); }
+  .chart .bar.hot { fill: var(--copper); }
+  .chart .bar.hot:hover { fill: var(--copper-hover); }
+  .chart .axis { fill: var(--text-3); font-size: 11px; font-family: var(--mono); }
+  .chart .val { fill: var(--text-2); font-size: 11px; font-family: var(--mono); }
+  .chart .mean-label { fill: var(--copper); }
+
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  thead th {
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line-strong);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { transition: background .2s var(--ease); }
+  tbody tr:hover { background: rgba(243, 238, 228, .03); }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  td.num, th.num { text-align: right; }
+  .pos { color: var(--copper); }
+  .neg { color: var(--text-3); }
+  tr.total td {
+    border-top: 1px solid var(--line-strong);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .share-bar {
+    display: inline-block;
+    vertical-align: middle;
+    width: 120px;
+    height: 6px;
+    border-radius: 10px;
+    background: rgba(243, 238, 228, .08);
+    margin-left: 10px;
+    overflow: hidden;
+  }
+  .share-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 10px;
+    background: var(--copper);
+  }
+
+  /* 要点列表 */
+  .points {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px 24px;
+  }
+  .points li {
+    list-style: none;
+    position: relative;
+    padding-left: 22px;
+    margin-bottom: 12px;
+    color: var(--text-2);
+  }
+  .points li:last-child { margin-bottom: 0; }
+  .points li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: .62em;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--copper);
+  }
+  .points li strong { color: var(--text); font-weight: 600; }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+    color: var(--text-3);
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* 窄屏：KPI 卡片竖排堆叠 */
+  @media (max-width: 640px) {
+    .page { padding: 0 16px 40px; }
+    .report-head { padding: 28px 0 20px; }
+    .report-title { font-size: 26px; }
+    .kpis { grid-template-columns: 1fr; gap: 10px; }
+    .kpi { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .kpi-label { margin-bottom: 0; }
+    .kpi-value { font-size: 24px; }
+    .kpi-delta { margin-top: 0; }
+    .chart { padding: 14px 10px 10px; }
+    .share-bar { width: 64px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">墨</div>
+      <div class="brand-name">墨石数据 · 经营周报</div>
+    </div>
+    <div class="asof">数据截至 2026-12-11（周五）</div>
+  </div>
+
+  <div class="report-head">
+    <div class="report-kicker">WEEKLY REPORT</div>
+    <h1 class="report-title">经营周报 · 第 50 周</h1>
+    <div class="report-meta">统计周期 2026-12-07 至 2026-12-13 · 出品人 陈航 · 供内部传阅</div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">本周营收</div>
+      <div class="kpi-value">286.4<span class="kpi-unit">万元</span></div>
+      <div class="kpi-delta">环比 <b class="up">+3.2%</b></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">新签订单</div>
+      <div class="kpi-value">47<span class="kpi-unit">单</span></div>
+      <div class="kpi-delta">环比 <b class="up">+6 单</b></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">活跃客户</div>
+      <div class="kpi-value">1,208<span class="kpi-unit">家</span></div>
+      <div class="kpi-delta">环比 <b class="up">+1.4%</b></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">待处理工单</div>
+      <div class="kpi-value">9<span class="kpi-unit">件</span></div>
+      <div class="kpi-delta">环比 <b class="down">-3 件</b></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2 class="section-title">各区域表现</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>区域</th>
+            <th class="num">营收（万元）</th>
+            <th class="num">环比</th>
+            <th class="num">占比</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>华东</td><td class="num">102.6</td><td class="num pos">+5.1%</td>
+            <td class="num">35.8%<span class="share-bar"><i style="width:35.8%"></i></span></td></tr>
+          <tr><td>华南</td><td class="num">78.4</td><td class="num pos">+2.8%</td>
+            <td class="num">27.4%<span class="share-bar"><i style="width:27.4%"></i></span></td></tr>
+          <tr><td>华北</td><td class="num">55.2</td><td class="num neg">-1.9%</td>
+            <td class="num">19.3%<span class="share-bar"><i style="width:19.3%"></i></span></td></tr>
+          <tr><td>西南</td><td class="num">29.6</td><td class="num pos">+4.0%</td>
+            <td class="num">10.3%<span class="share-bar"><i style="width:10.3%"></i></span></td></tr>
+          <tr><td>东北</td><td class="num">20.6</td><td class="num neg">-0.5%</td>
+            <td class="num">7.2%<span class="share-bar"><i style="width:7.2%"></i></span></td></tr>
+          <tr class="total"><td>合计</td><td class="num">286.4</td><td class="num">+3.2%</td>
+            <td class="num">100%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2 class="section-title">趋势</h2>
+    <div class="chart">
+      <!-- 近 8 周营收：坐标为手工标注，纵轴区间 240–290 万元 -->
+      <svg viewBox="0 0 640 232" role="img" aria-label="近 8 周营收趋势柱状图">
+        <line class="grid" x1="8" y1="62" x2="632" y2="62"></line>
+        <text class="axis" x="8" y="56">280</text>
+        <line class="grid" x1="8" y1="158" x2="632" y2="158"></line>
+        <text class="axis" x="8" y="152">250</text>
+        <line class="mean" x1="8" y1="105.8" x2="632" y2="105.8"></line>
+        <text class="axis mean-label" x="12" y="100">均值 266.3</text>
+
+        <rect class="bar" x="24" y="160.6" width="46" height="29.4" rx="6"></rect>
+        <rect class="bar" x="102" y="120.2" width="46" height="69.8" rx="6"></rect>
+        <rect class="bar" x="180" y="140.7" width="46" height="49.3" rx="6"></rect>
+        <rect class="bar" x="258" y="100.4" width="46" height="89.6" rx="6"></rect>
+        <rect class="bar" x="336" y="127.3" width="46" height="62.7" rx="6"></rect>
+        <rect class="bar" x="414" y="86.6" width="46" height="103.4" rx="6"></rect>
+        <rect class="bar" x="492" y="70" width="46" height="120" rx="6"></rect>
+        <rect class="bar hot" x="570" y="41.5" width="46" height="148.5" rx="6"></rect>
+
+        <text class="val" x="47" y="152.6" text-anchor="middle">249.2</text>
+        <text class="val" x="125" y="112.2" text-anchor="middle">261.8</text>
+        <text class="val" x="203" y="132.7" text-anchor="middle">255.4</text>
+        <text class="val" x="281" y="92.4" text-anchor="middle">268.0</text>
+        <text class="val" x="359" y="119.3" text-anchor="middle">259.6</text>
+        <text class="val" x="437" y="78.6" text-anchor="middle">272.3</text>
+        <text class="val" x="515" y="62" text-anchor="middle">277.5</text>
+        <text class="val" x="593" y="33.5" text-anchor="middle">286.4</text>
+
+        <line class="baseline" x1="8" y1="190" x2="632" y2="190"></line>
+        <text class="axis" x="47" y="212" text-anchor="middle">43</text>
+        <text class="axis" x="125" y="212" text-anchor="middle">44</text>
+        <text class="axis" x="203" y="212" text-anchor="middle">45</text>
+        <text class="axis" x="281" y="212" text-anchor="middle">46</text>
+        <text class="axis" x="359" y="212" text-anchor="middle">47</text>
+        <text class="axis" x="437" y="212" text-anchor="middle">48</text>
+        <text class="axis" x="515" y="212" text-anchor="middle">49</text>
+        <text class="axis" x="593" y="212" text-anchor="middle">50</text>
+      </svg>
+      <div class="chart-caption">近 8 周营收（万元），横轴为 ISO 周编号；虚线为 8 周均值 266.3 万元。</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2 class="section-title">本周要点</h2>
+    <ul class="points">
+      <li><strong>华东连续三周跑赢大盘</strong>，六个重点客户续约在本周落地，贡献约 12 万元。</li>
+      <li><strong>华北环比继续回落</strong>，已安排 12 月中旬两场重点客户回访，续约方案同步准备。</li>
+      <li><strong>营收连续三周上行</strong>（272.3 → 277.5 → 286.4），创近八周新高。</li>
+      <li><strong>CSV 大文件流式预览上线</strong>，3 万行以内文件的打开时间降到 2 秒以内。</li>
+      <li><strong>下周进入第 51 周</strong>，注意节假日值班排班与数据值守交接。</li>
+    </ul>
+  </div>
+
+  <footer>
+    <div>墨石数据平台 · 经营周报模板 v2</div>
+    <div>生成于 2026-12-11 · 发布人 陈航</div>
+  </footer>
+
+</div>
+</body>
+</html>

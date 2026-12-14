@@ -1,0 +1,33 @@
+{
+  "name": "@artkeep/server",
+  "private": true,
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@artkeep/contract": "workspace:*",
+    "@hono/node-server": "^2.1.11",
+    "@node-rs/argon2": "^2.2.2",
+    "better-sqlite3": "^13.2.0",
+    "busboy": "^1.6.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/busboy": "^1.5.5",
+    "@types/node": "^24.19.5",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.9.0"
+  }
+}

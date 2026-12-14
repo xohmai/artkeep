@@ -1,0 +1,153 @@
+/* 文件内容。每份内容都有一个地址（contentUrl）：图片、音视频和 PDF 交给浏览器或预览库按地址去取；
+   文本、网页、Word 和表格先取回来（loadContent），整理成预览器要的形状。 */
+
+import { ApiError } from "@artkeep/contract";
+import type { ArtifactFile, FileKind } from "./types";
+import { setSession } from "./session";
+
+/** 走公开分享链接时带上它：取内容不用每次都传口令 */
+export interface SharedAccess {
+  token: string;
+  /** 打开分享时服务端发的凭证，有效期最长 12 小时 */
+  accessKey: string;
+}
+
+/** 取文件内容的地址。登录后的页面靠 Cookie；分享页带上凭证 */
+export function contentUrl(file: Pick<ArtifactFile, "contentId">, access?: SharedAccess, options: { download?: boolean } = {}): string {
+  const id = encodeURIComponent(file.contentId ?? "");
+  const params = new URLSearchParams();
+  if (options.download) params.set("download", "1");
+  if (access) params.set("k", access.accessKey);
+  const suffix = params.toString();
+  const base = access ? `/api/shared/${encodeURIComponent(access.token)}/files/${id}/content` : `/api/files/${id}/content`;
+  return suffix ? `${base}?${suffix}` : base;
+}
+
+/* ---------- 预览器要的内容形状 ---------- */
+
+/** 单元格：字面量，或者带公式的单元格（f 是公式，v 是算出来的值；没存结果时 v 是空串） */
+export type Cell = string | number | boolean | null | { f: string; v: string | number | boolean };
+
+export interface Sheet {
+  name: string;
+  /** rows[r][c]，允许参差不齐 */
+  rows: Cell[][];
+  /** 列宽，单位是「字符数」，缺省 12 */
+  widths?: number[];
+}
+
+/** 表格预览只画这么多行列，再大的表交给下载 */
+export const SHEET_PREVIEW_ROWS = 3000;
+export const SHEET_PREVIEW_COLS = 256;
+
+/** Word 的解析和排版要用同一组选项 */
+export const DOCX_OPTIONS = { className: "docx", inWrapper: true, breakPages: true } as const;
+
+/** 取回来之后交给预览器的内容 */
+export type FileContent =
+  | { kind: "text"; text: string }
+  | { kind: "html"; html: string }
+  | { kind: "sheet"; sheets: Sheet[]; truncated: boolean }
+  /** 解析好的 Word 文档，交给渲染库排版 */
+  | { kind: "docx"; document: unknown };
+
+const MB = 1024 * 1024;
+
+/** 这些类型要先取回来解析才能预览，值是做在线预览的大小上限（再大的解析起来太占内存，不如下载） */
+const PARSED_LIMIT: Partial<Record<FileKind, number>> = {
+  markdown: 1.5 * MB,
+  json: 1.5 * MB,
+  text: 1.5 * MB,
+  code: 1.5 * MB,
+  html: 1.5 * MB,
+  csv: 8 * MB,
+  xlsx: 30 * MB,
+  docx: 50 * MB,
+};
+
+/** 这类文件要不要先取回来才能预览 */
+export function needsLoading(kind: FileKind): boolean {
+  return PARSED_LIMIT[kind] !== undefined;
+}
+
+/** 因为太大，不做在线预览 */
+export function isTooLargeToPreview(file: Pick<ArtifactFile, "kind" | "size">): boolean {
+  const limit = PARSED_LIMIT[file.kind];
+  return limit !== undefined && file.size > limit;
+}
+
+const isAbort = (cause: unknown): boolean => cause instanceof DOMException && cause.name === "AbortError";
+
+async function fetchContent(file: ArtifactFile, access: SharedAccess | undefined, signal?: AbortSignal): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(contentUrl(file, access), { signal });
+  } catch (cause) {
+    if (isAbort(cause)) throw cause;
+    throw new ApiError(0, "内容没有取到，请检查网络后重试", "offline");
+  }
+  if (response.status === 401) setSession(null);
+  if (!response.ok) {
+    let body: { error?: { code?: string; message?: string } } | null = null;
+    try {
+      body = await response.json();
+    } catch {
+      // 没有可读的 JSON 就用默认提示
+    }
+    throw new ApiError(response.status, body?.error?.message ?? "内容没有取到", body?.error?.code ?? "error");
+  }
+  return response;
+}
+
+/** 文件解析不了（损坏了，或者后缀和实际格式对不上）。重试没有用，预览器按这个错误码直接说明情况 */
+function unreadable(cause: unknown): ApiError {
+  if (cause instanceof ApiError) return cause;
+  return new ApiError(422, "文件解析不了", "unreadable");
+}
+
+/** 取回一个文件的内容。不用取（或者太大不解析）的类型返回 null，预览器直接用 contentUrl */
+export async function loadContent(file: ArtifactFile, access?: SharedAccess, signal?: AbortSignal): Promise<FileContent | null> {
+  if (!file.contentId || !needsLoading(file.kind) || isTooLargeToPreview(file)) return null;
+
+  if (file.kind === "xlsx") {
+    const buffer = await (await fetchContent(file, access, signal)).arrayBuffer();
+    // 表格解析库不小，打开表格文件时才加载
+    const { parseWorkbook } = await import("./sheet-parse");
+    try {
+      const { sheets, truncated } = parseWorkbook(buffer);
+      return { kind: "sheet", sheets, truncated };
+    } catch (cause) {
+      throw unreadable(cause);
+    }
+  }
+
+  if (file.kind === "docx") {
+    const blob = await (await fetchContent(file, access, signal)).blob();
+    // Word 渲染库不小，打开 Word 文件时才加载
+    const { parseAsync } = await import("docx-preview");
+    try {
+      return { kind: "docx", document: await parseAsync(blob, DOCX_OPTIONS) };
+    } catch (cause) {
+      throw unreadable(cause);
+    }
+  }
+
+  const text = await (await fetchContent(file, access, signal)).text();
+  return file.kind === "html" ? { kind: "html", html: text } : { kind: "text", text };
+}
+
+/** 在新窗口里打开一个网页文件。文件里的脚本可以跑，但套在沙箱里，碰不到本应用的源和登录态 */
+export function openHtmlInNewWindow(html: string): void {
+  const source = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  const wrapper = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads" src="${source}"></iframe></body></html>`;
+  const url = URL.createObjectURL(new Blob([wrapper], { type: "text/html" }));
+  window.open(url, "_blank", "noopener,noreferrer");
+  // 新窗口把内容读完之后这两个地址就可以回收了
+  window.setTimeout(
+    () => {
+      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(source);
+    },
+    60_000,
+  );
+}
