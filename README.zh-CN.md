@@ -1,6 +1,6 @@
 # Artkeep
 
-[English](./README.md) | **简体中文**
+[官网](https://xohmai.github.io/artkeep-landing/) | [English](./README.md) | **简体中文**
 
 给人和 AI Agent 共用的自部署工件库。Agent 通过 CLI 或 MCP 发布报告、数据、图表和生成的网页；同事在浏览器里在线预览、评论和分享；其他 Agent 可按需拉回文件继续迭代。
 

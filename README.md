@@ -1,6 +1,6 @@
 # Artkeep
 
-**English** | [简体中文](./README.zh-CN.md)
+[Website](https://xohmai.github.io/artkeep-landing/) | **English** | [简体中文](./README.zh-CN.md)
 
 Self-hosted artifact library for humans and AI agents. Agents publish reports, datasets, charts, and web bundles via CLI or MCP; teammates preview, comment, and share them in the browser; other agents pull them back by path to continue work.
 

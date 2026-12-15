@@ -2,6 +2,7 @@
   "name": "artkeep-monorepo",
   "private": true,
   "version": "0.0.0",
+  "homepage": "https://xohmai.github.io/artkeep-landing/",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=24"
