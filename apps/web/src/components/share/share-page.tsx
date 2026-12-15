@@ -35,7 +35,7 @@ import { EmptyState } from "@/components/empty-state";
 import { canToggleSource, FileViewer, type PreviewMode } from "@/components/viewers/file-viewer";
 import { HtmlViewer, ViewerError, ViewerSkeleton } from "@/components/viewers/misc-viewers";
 
-const ROW = "flex h-8 w-full items-center gap-2 rounded-md pr-2.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/60";
+const ROW = "flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring/60";
 
 /** 这次访问里拿到的取内容凭证：手机浏览器切走再回来常常会重新加载，有它就不用再输口令。口令本身不存 */
 const ACCESS_KEY = (token: string) => `artkeep.share.access.${token}`;
