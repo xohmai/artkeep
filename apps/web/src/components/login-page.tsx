@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/field";
 import { ApiError } from "@/api";
 import { useAuthOptions, useLogin, useSignUp } from "@/api/queries";
+import { LINKS } from "@/lib/links";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
 export const brandButtonFocus = "outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
@@ -151,7 +152,27 @@ export function LoginPage({ next, onDone }: { next?: string; onDone: (href: stri
             </div>
           </div>
 
-          <p className="text-xs text-fg-4">支持网页、CLI 与 MCP 发布 · 在线预览与版本协作</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-fg-4">
+            <span>支持网页、CLI 与 MCP 发布 · 在线预览与版本协作</span>
+            <div className="flex items-center gap-3">
+              <a
+                href={LINKS.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded outline-none transition-colors hover:text-fg-2 focus-visible:ring-2 focus-visible:ring-ring/60"
+              >
+                官网
+              </a>
+              <a
+                href={LINKS.repo}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded outline-none transition-colors hover:text-fg-2 focus-visible:ring-2 focus-visible:ring-ring/60"
+              >
+                GitHub
+              </a>
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -255,6 +276,25 @@ export function LoginPage({ next, onDone }: { next?: string; onDone: (href: stri
               </button>
             </p>
           )}
+        </div>
+        <div className="mt-8 flex items-center justify-center gap-4 text-xs text-fg-4 lg:hidden">
+          <a
+            href={LINKS.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded outline-none transition-colors hover:text-fg-2 focus-visible:ring-2 focus-visible:ring-ring/60"
+          >
+            官网
+          </a>
+          <span aria-hidden="true">·</span>
+          <a
+            href={LINKS.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded outline-none transition-colors hover:text-fg-2 focus-visible:ring-2 focus-visible:ring-ring/60"
+          >
+            GitHub
+          </a>
         </div>
       </main>
     </div>

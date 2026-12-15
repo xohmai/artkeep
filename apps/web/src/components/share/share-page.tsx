@@ -18,6 +18,7 @@ import type { ArtifactFile, SharedArtifact } from "@/lib/types";
 import { ApiError } from "@/api";
 import { usePreviewToken, useShared, type ShareCredential } from "@/api/queries";
 import { downloadFile } from "@/lib/download";
+import { LINKS } from "@/lib/links";
 import { openHtmlInNewWindow, previewFileUrl, type PreviewTarget, type SharedAccess } from "@/lib/content";
 import { useSession } from "@/lib/session";
 import { basename, cn, dirname, formatBytes, formatExpiry, formatDate, formatRelativeTime } from "@/lib/utils";
@@ -160,9 +161,21 @@ function ShareFrame({ children }: { children: ReactNode }) {
   return (
     <div className="fill-viewport flex flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 lg:px-6">
-        <Link to="/" aria-label="Artkeep" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
-          <Brand />
-        </Link>
+        {signedIn ? (
+          <Link to="/" aria-label="Artkeep 工件库" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
+            <Brand />
+          </Link>
+        ) : (
+          <a
+            href={LINKS.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="了解 Artkeep"
+            className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+          >
+            <Brand />
+          </a>
+        )}
         <span className="hidden text-xs text-fg-4 md:inline">通过分享链接查看 · 无需登录</span>
         <div className="ml-auto flex items-center gap-1.5">
           <ThemeToggle />
@@ -372,7 +385,17 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
               );
             })}
           </ul>
-          <p className="border-t border-line px-4 py-3 text-xs leading-5 text-fg-4">链接始终指向最新版本</p>
+          <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs leading-5 text-fg-4">
+            <span>链接始终指向最新版本</span>
+            <a
+              href={LINKS.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 rounded text-fg-4 outline-none transition-colors hover:text-fg-2 focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              Artkeep
+            </a>
+          </div>
         </aside>
 
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">

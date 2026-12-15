@@ -1,16 +1,18 @@
 /* 系统设置：公开注册、上传限制、存储用量。 */
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { RotateCcw, Save } from "lucide-react";
+import { ArrowUpRight, Globe, MessageSquareWarning, RotateCcw, Save } from "lucide-react";
 import type { SiteSettings } from "@/lib/types";
 import { toast } from "sonner";
 import { useSettings, useStorageUsage, useUpdateSettings } from "@/api/queries";
+import { GitHubIcon } from "@/components/brand";
 import { KindGlyph } from "@/components/kind-icon";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/switch";
 import { FILE_KINDS } from "@/lib/file-kind";
+import { LINKS } from "@/lib/links";
 import { cn, formatBytes, formatCount } from "@/lib/utils";
 import { AdminPageHeader, Panel } from "./admin-ui";
 
@@ -237,6 +239,44 @@ export function SettingsPage() {
             </button>
           </p>
         )}
+      </Panel>
+
+      <Panel
+        title="关于 Artkeep"
+        description="开源自部署的团队与 Agent 工件库，遵循 Apache-2.0 协议。"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={LINKS.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <Globe className="size-3.5 text-fg-3" aria-hidden="true" />
+            官网与文档
+            <ArrowUpRight className="size-3.5 text-fg-4" aria-hidden="true" />
+          </a>
+          <a
+            href={LINKS.repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <GitHubIcon className="size-3.5 text-fg-3" />
+            GitHub 仓库
+            <ArrowUpRight className="size-3.5 text-fg-4" aria-hidden="true" />
+          </a>
+          <a
+            href={LINKS.issues}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <MessageSquareWarning className="size-3.5 text-fg-3" aria-hidden="true" />
+            反馈问题
+            <ArrowUpRight className="size-3.5 text-fg-4" aria-hidden="true" />
+          </a>
+        </div>
       </Panel>
     </div>
   );

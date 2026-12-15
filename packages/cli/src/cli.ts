@@ -21,6 +21,10 @@ export function buildProgram(): Command {
     .name("artkeep")
     .description("把文件、文档和数据发布到自己的 Artkeep 工件库，随时查阅、分享和交接")
     .version(version)
+    .addHelpText(
+      "after",
+      "\n文档与源码:\n  官网  https://xohmai.github.io/artkeep-landing/\n  仓库  https://github.com/xohmai/artkeep\n",
+    )
     .showHelpAfterError();
   addConnectionOptions(program);
   addAuthCommands(program);

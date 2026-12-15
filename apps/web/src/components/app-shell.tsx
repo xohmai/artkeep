@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut, Moon, Search, Settings2, Sun, Upload, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, ChevronDown, LogOut, Moon, Search, Settings2, Sun, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { Brand } from "@/components/brand";
+import { Brand, GitHubIcon } from "@/components/brand";
 import { UserAvatar } from "@/components/bits";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -19,6 +19,7 @@ import {
 import { KbdPair } from "@/components/code-block";
 import { setSession, useCurrentUser, useSession } from "@/lib/session";
 import { api } from "@/api";
+import { LINKS } from "@/lib/links";
 import { setTheme, useTheme } from "@/lib/theme";
 import { cn, isMac } from "@/lib/utils";
 
@@ -157,6 +158,21 @@ function UserMenu() {
             浅色
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href={LINKS.website} target="_blank" rel="noopener noreferrer">
+            <BookOpen />
+            使用指南
+            <ArrowUpRight className="ml-auto size-3.5! text-fg-4!" aria-hidden="true" />
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={LINKS.repo} target="_blank" rel="noopener noreferrer">
+            <GitHubIcon />
+            GitHub
+            <ArrowUpRight className="ml-auto size-3.5! text-fg-4!" aria-hidden="true" />
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => void logout()}>
           <LogOut />

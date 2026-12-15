@@ -1,7 +1,7 @@
 /* API 密钥页：给 CLI、MCP 和脚本用的长期凭证。密钥明文只在创建时出现一次。 */
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Ban, BookOpen, Check, KeyRound, MessageSquare, Plus, Search, Upload, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Ban, BookOpen, Check, KeyRound, MessageSquare, Plus, Search, Upload, type LucideIcon } from "lucide-react";
 import type { Choice } from "@/components/choice-group";
 import type { ApiKey, ApiKeyScope } from "@/lib/types";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input, inputClass } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LINKS } from "@/lib/links";
 import { cn, formatExpiry, formatRelativeTime } from "@/lib/utils";
 import { AdminPageHeader, TableCard } from "./admin-ui";
 
@@ -373,13 +374,25 @@ function CreateKeyDialog({ open, onOpenChange, owners }: { open: boolean; onOpen
               <DialogTitle>密钥已创建</DialogTitle>
               <DialogDescription>「{secret.name}」的密钥明文只显示这一次，关掉之后再也看不到。</DialogDescription>
             </DialogHeader>
-            <div className="grid gap-3">
-              <div className="flex items-center gap-2 rounded-lg border border-copper-line bg-copper-wash/50 px-3 py-2.5">
+            <div className="grid min-w-0 gap-3 [&>*]:min-w-0">
+              <div className="flex min-w-0 items-center gap-2 rounded-lg border border-copper-line bg-copper-wash/50 px-3 py-2.5">
                 <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-copper-text-bright">{secret.secret}</code>
-                <CopyButton value={secret.secret} label="复制密钥" variant="outline" size="icon" />
+                <CopyButton value={secret.secret} label="复制密钥" variant="outline" size="icon" className="shrink-0" />
               </div>
-              <p className="text-xs leading-5 text-fg-3">在终端通过 CLI 登录（或设为 ARTKEEP_TOKEN 环境变量）：</p>
-              <div className="flex items-center gap-2 rounded-md border border-line bg-ink-950/60 px-3 py-2">
+              <p className="text-xs leading-5 text-fg-3">
+                在终端通过 CLI 登录（或设为 ARTKEEP_TOKEN 环境变量），详见{" "}
+                <a
+                  href={LINKS.cliGuide}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 rounded text-copper-text outline-none hover:text-copper-text-bright focus-visible:ring-2 focus-visible:ring-ring/60"
+                >
+                  CLI 与 MCP 接入指南
+                  <ArrowUpRight className="size-3" aria-hidden="true" />
+                </a>
+                ：
+              </p>
+              <div className="flex min-w-0 items-center gap-2 rounded-md border border-line bg-ink-950/60 px-3 py-2">
                 <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-6 text-fg-2 whitespace-nowrap">
                   {`artkeep login --server ${window.location.origin} --token ${secret.secret}`}
                 </code>
@@ -388,6 +401,7 @@ function CreateKeyDialog({ open, onOpenChange, owners }: { open: boolean; onOpen
                   label="复制登录命令"
                   variant="ghost"
                   size="icon-sm"
+                  className="shrink-0"
                 />
               </div>
             </div>

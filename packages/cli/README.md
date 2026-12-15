@@ -1,6 +1,6 @@
 # artkeep
 
-CLI and local MCP server for [Artkeep](https://github.com/xohmai/artkeep) ([中文文档](https://github.com/xohmai/artkeep/blob/main/README.zh-CN.md)) — publish versioned files, reports, datasets, and web bundles to your self-hosted artifact library and share a browser link.
+CLI and local MCP server for [Artkeep](https://xohmai.github.io/artkeep-landing/) ([GitHub](https://github.com/xohmai/artkeep) · [中文文档](https://github.com/xohmai/artkeep/blob/main/README.zh-CN.md)) — publish versioned files, reports, datasets, and web bundles to your self-hosted artifact library and share a browser link.
 
 ## Install
 

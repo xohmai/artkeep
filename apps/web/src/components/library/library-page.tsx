@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpDown,
+  ArrowUpRight,
   CalendarClock,
   CircleAlert,
   CloudUpload,
@@ -14,6 +15,7 @@ import {
   User,
 } from "lucide-react";
 import { activeFilterCount, RANGE_LABEL, SORT_LABEL, type LibrarySearch } from "@/lib/library-search";
+import { LINKS } from "@/lib/links";
 import type { TimeRange, SortField } from "@/lib/types";
 import { FILE_KINDS } from "@/lib/file-kind";
 import { PAGE_SIZE, useLibrary, useLibraryMeta } from "@/api/queries";
@@ -235,9 +237,20 @@ export function LibraryPage({ search, onChange }: LibraryPageProps) {
               description="把文件拖进这个页面，或者让 agent 在项目目录里运行一条命令。发布后会生成带版本的工件。"
             >
               <CodeBlock code={'artkeep publish report.pdf --title "第一份工件"'} lang="shell" />
-              <Link to="/publish" className={buttonVariants({ className: "mt-2" })}>
-                上传文件
-              </Link>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                <Link to="/publish" className={buttonVariants()}>
+                  上传文件
+                </Link>
+                <a
+                  href={LINKS.cliGuide}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  CLI 与 MCP 指南
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </EmptyState>
           )}
         </div>
@@ -268,7 +281,18 @@ export function LibraryPage({ search, onChange }: LibraryPageProps) {
             不用打开这个页面也能发布：agent 在项目目录里运行{" "}
             <InlineCode>artkeep publish &lt;文件&gt; --title "标题"</InlineCode>
           </span>
-          <CopyButton value={'artkeep publish <文件> --title "标题"'} withText variant="ghost" className="ml-auto" />
+          <div className="ml-auto flex items-center gap-1">
+            <a
+              href={LINKS.cliGuide}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-fg-3 hover:text-foreground")}
+            >
+              配置指南
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </a>
+            <CopyButton value={'artkeep publish <文件> --title "标题"'} withText variant="ghost" />
+          </div>
         </section>
       )}
     </main>
