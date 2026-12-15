@@ -1,43 +1,50 @@
 # artkeep
 
-[Artkeep](https://github.com/xohmai/artkeep) 的命令行和本地 MCP 服务：把文件、文档和数据发布到自己的工件库，拿到可以在浏览器里打开的链接。
+CLI and local MCP server for [Artkeep](https://github.com/xohmai/artkeep) ([中文文档](https://github.com/xohmai/artkeep/blob/main/README.zh-CN.md)) — publish versioned files, reports, datasets, and web bundles to your self-hosted artifact library and share a browser link.
 
-## 安装
+## Install
 
-需要 Node 24 或更新的版本。
+Requires **Node.js >= 24**:
 
 ```bash
 npm install -g artkeep
-artkeep login
+artkeep login --server https://artkeep.example.com
 ```
 
-`artkeep login` 会打开浏览器让你确认；也可以直接用在管理后台创建的 API 密钥：`artkeep login --server <地址> --token <密钥>`。
+`artkeep login` opens your browser for device-code approval, or pass an API key directly: `artkeep login --server <url> --token <api-key>`. Credentials are saved to `~/.artkeep` (or set `ARTKEEP_SERVER` and `ARTKEEP_TOKEN`).
 
-## 用法
+## CLI Usage
 
 ```bash
-artkeep publish 报告.pdf --title "季度报告" --tag 销售
-artkeep publish k3f9x2 报告.pdf --message "补上了四月的数据"   # 给已有的工件追加版本
-artkeep list --tag 销售
-artkeep get k3f9x2 --path 数据.csv
-artkeep share k3f9x2 --days 7
-artkeep open k3f9x2
+artkeep publish report.pdf --title "Q1 Report" --tag sales
+artkeep publish <id> dist/ --message "Updated charts"    # Append version
+artkeep list --tag sales
+artkeep get <id> --path data.csv --out ./data.csv
+artkeep share <id> --days 7
+artkeep open <id>
 ```
 
-每个命令都支持 `--json`。服务端地址和密钥也可以用环境变量 `ARTKEEP_SERVER`、`ARTKEEP_TOKEN` 指定。运行 `artkeep --help` 看全部命令。
+Every command supports `--json`. Run `artkeep --help` for the full list of commands and options.
 
-## 接入 agent
+## MCP Server
+
+Add to your AI agent's MCP configuration:
 
 ```json
 {
   "mcpServers": {
-    "artkeep": { "command": "artkeep", "args": ["mcp"] }
+    "artkeep": {
+      "command": "artkeep",
+      "args": ["mcp"]
+    }
   }
 }
 ```
 
-`artkeep mcp` 是一个本地的 stdio MCP 服务，提供 `publish_artifact`、`list_artifacts`、`read_artifact`、`open_artifact`、`share_artifact`、`delete_artifact`、`comment_list`、`comment_create` 八个工具。它直接读取本机的文件，而且只能读取自己启动时所在目录里的东西。
+- **Tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
+- **Directory scope**: Reads files directly from disk, restricted to the startup working directory by default. Set `ARTKEEP_MCP_ROOT` to allow a specific workspace root (relative paths resolve against it), or `ARTKEEP_MCP_ALLOW_ANY=1` to allow any path.
+- **Agent skill**: `npx skills add xohmai/artkeep`
 
-## 许可证
+## License
 
 [Apache-2.0](https://github.com/xohmai/artkeep/blob/main/LICENSE)
