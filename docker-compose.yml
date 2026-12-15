@@ -8,13 +8,14 @@ services:
     ports:
       - "8787:8787"
     environment:
+      ARTKEEP_DATA_DIR: /data
       # 通过别的域名或端口访问（比如放在反向代理后面）时一定要设：
       # 登录和上传的来源校验、CLI 登录时打开的授权页地址都靠它
       # ARTKEEP_ORIGIN: https://artkeep.example.com
       # 放在反向代理后面时打开，客户端地址和协议改从转发头里取
       # ARTKEEP_TRUST_PROXY: "1"
       # 签名用的密钥，64 位十六进制。不设的话在数据目录里自动生成一个
-      # ARTKEEP_SECRET: 
+      # ARTKEEP_SECRET:
       # 存储配额（字节），只用来在设置页显示用量，不会拦截上传。不设就取磁盘容量
       # ARTKEEP_QUOTA_BYTES: "107374182400"
     volumes:
