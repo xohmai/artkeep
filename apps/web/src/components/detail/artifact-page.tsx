@@ -106,7 +106,7 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
     setTab("preview");
   };
 
-  const copyText = (value: string, label: string) => void copy(value, () => toast.success(label));
+  const copyText = (value: string, label: string, anchor?: HTMLElement | null) => void copy(value, () => toast.success(label), anchor);
 
   const onDownload = (target: ArtifactFile) => downloadFile(target);
   // 套着沙箱打开：文件里的脚本碰不到登录态

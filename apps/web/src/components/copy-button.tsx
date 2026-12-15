@@ -4,10 +4,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+const OVERLAY_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], dialog';
+
 function fallbackCopy(text: string, anchor?: HTMLElement | null): boolean {
-  // 放在当前激活的弹窗容器里：Radix Dialog 会把弹窗外锁住，挂到 document.body 会拿不到焦点导致 execCommand("copy") 静默失败
+  // 放在当前激活的弹层/菜单容器内：Radix Dialog / DropdownMenu 的 FocusScope 会锁住焦点，
+  // 挂在 document.body 上的 textarea 会被抢走焦点导致选区为空、静默复制失败
   const ref = anchor ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  const container = ref?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], dialog') ?? document.body;
+  const container = ref?.closest<HTMLElement>(OVERLAY_SELECTOR) ?? document.body;
   const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   const area = document.createElement("textarea");
@@ -23,13 +27,29 @@ function fallbackCopy(text: string, anchor?: HTMLElement | null): boolean {
   area.select();
   area.setSelectionRange(0, text.length);
 
+  // 同时拦截 copy 事件直接写入 clipboardData，既能确保精确文本写入，也能真实确认浏览器是否触发了复制
+  let intercepted = false;
+  const onCopy = (event: ClipboardEvent) => {
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", text);
+    intercepted = true;
+  };
+  document.addEventListener("copy", onCopy, true);
+
   try {
-    return document.execCommand("copy");
+    const ok = document.execCommand("copy");
+    const selected =
+      document.activeElement === area &&
+      typeof area.selectionStart === "number" &&
+      area.value.slice(area.selectionStart, area.selectionEnd) === text;
+    return ok && (intercepted || selected);
   } catch {
     return false;
   } finally {
+    document.removeEventListener("copy", onCopy, true);
     container.removeChild(area);
-    previousFocus?.focus({ preventScroll: true });
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   }
 }
 

@@ -45,7 +45,7 @@ interface ArtifactHeaderProps {
   onDelete: () => void;
   onBackToLatest: () => void;
   /** 把文字复制到剪贴板并给出提示 */
-  onCopy: (value: string, label: string) => void;
+  onCopy: (value: string, label: string, anchor?: HTMLElement | null) => void;
   onTagClick: (tag: string) => void;
   onDownload: (file: ArtifactFile) => void;
 }
@@ -96,7 +96,7 @@ export function ArtifactHeader({
           <span className="text-fg-4">ID</span>
           <button
             type="button"
-            onClick={() => onCopy(artifact.id, "工件 ID 已复制")}
+            onClick={(event) => onCopy(artifact.id, "工件 ID 已复制", event.currentTarget)}
             title="复制工件 ID"
             className="rounded-[5px] border border-line bg-ink-950/50 px-1.5 py-px font-mono text-[11.5px] leading-[18px] text-fg-2 outline-none transition-colors hover:border-copper-line hover:text-copper-text-bright focus-visible:ring-2 focus-visible:ring-ring/60"
           >
@@ -200,16 +200,16 @@ export function ArtifactHeader({
                 对比版本
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => onCopy(pageUrl, "链接已复制")}>
+              <DropdownMenuItem onSelect={(event) => onCopy(pageUrl, "链接已复制", event.target instanceof HTMLElement ? event.target : null)}>
                 <Link2 />
                 复制链接
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onCopy(artifact.id, "工件 ID 已复制")}>
+              <DropdownMenuItem onSelect={(event) => onCopy(artifact.id, "工件 ID 已复制", event.target instanceof HTMLElement ? event.target : null)}>
                 <Hash />
                 复制工件 ID
                 <span className="ml-auto pl-4 font-mono text-[11px] text-fg-4">{artifact.id}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onCopy(cliCommand, "CLI 读取命令已复制")}>
+              <DropdownMenuItem onSelect={(event) => onCopy(cliCommand, "CLI 读取命令已复制", event.target instanceof HTMLElement ? event.target : null)}>
                 <Terminal />
                 复制 CLI 读取命令
               </DropdownMenuItem>
