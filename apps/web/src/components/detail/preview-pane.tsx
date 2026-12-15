@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Download, ExternalLink, History, Terminal } from "lucide-react";
+import { Download, ExternalLink, History, LoaderCircle, Terminal } from "lucide-react";
 import type { ArtifactFile } from "@/lib/types";
 import { type PreviewTarget } from "@/lib/content";
+import { useDownloadProgress } from "@/lib/download";
 import { basename, dirname } from "@/lib/utils";
 import { KindGlyph } from "@/components/kind-icon";
 import { ChoiceGroup } from "@/components/choice-group";
@@ -26,6 +27,8 @@ interface PreviewPaneProps {
 export function PreviewPane({ artifactId, file, mainPath, versionNumber, latestNumber, onBackToLatest, onDownload, onOpenExternal }: PreviewPaneProps) {
   const [mode, setMode] = useState<PreviewMode>("rendered");
   useEffect(() => setMode("rendered"), [file?.id]);
+  const downloadProgress = useDownloadProgress(file?.id);
+  const downloading = downloadProgress !== null;
 
   const previewTarget: PreviewTarget = { kind: "member", artifactId, versionNumber };
   const isLatest = versionNumber === latestNumber;
@@ -71,8 +74,23 @@ export function PreviewPane({ artifactId, file, mainPath, versionNumber, latestN
                 <ExternalLink className="size-3.5" aria-hidden="true" />
               </Button>
             )}
-            <Button variant="ghost" size="icon-sm" title="下载这个文件" aria-label="下载这个文件" onClick={() => onDownload(file)}>
-              <Download className="size-3.5" aria-hidden="true" />
+            <Button
+              variant="ghost"
+              size={downloading && downloadProgress.percent !== null ? "sm" : "icon-sm"}
+              className={downloading && downloadProgress.percent !== null ? "h-7 gap-1.5 px-2 text-xs text-copper-text tnum" : undefined}
+              disabled={downloading}
+              title={downloading ? "正在下载…" : "下载这个文件"}
+              aria-label={downloading ? "正在下载…" : "下载这个文件"}
+              onClick={() => onDownload(file)}
+            >
+              {downloading ? (
+                <>
+                  <LoaderCircle className="size-3.5 animate-spin text-copper-text-dim" aria-hidden="true" />
+                  {downloadProgress.percent !== null && <span>{downloadProgress.percent}%</span>}
+                </>
+              ) : (
+                <Download className="size-3.5" aria-hidden="true" />
+              )}
             </Button>
           </>
         ) : (

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, Info, LoaderCircle, TriangleAlert, X } from "lucide-react";
 import { Toaster as SonnerToaster, type ToasterProps } from "sonner";
 import { useTheme } from "@/lib/theme";
 
@@ -13,6 +13,7 @@ function Toaster(props: ToasterProps) {
         error: <CircleAlert className="size-4 text-danger" />,
         warning: <TriangleAlert className="size-4 text-copper-text-dim" />,
         info: <Info className="size-4 text-info" />,
+        loading: <LoaderCircle className="size-4 animate-spin text-copper-text-dim" />,
         close: <X className="size-4" />,
       }}
       toastOptions={{

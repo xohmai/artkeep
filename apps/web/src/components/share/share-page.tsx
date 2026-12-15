@@ -9,6 +9,7 @@ import {
   FileSearch,
   Hourglass,
   Link2Off,
+  LoaderCircle,
   LockKeyhole,
   LogIn,
   TriangleAlert,
@@ -17,7 +18,7 @@ import {
 import type { ArtifactFile, SharedArtifact } from "@/lib/types";
 import { ApiError } from "@/api";
 import { usePreviewToken, useShared, type ShareCredential } from "@/api/queries";
-import { downloadFile } from "@/lib/download";
+import { downloadFile, useDownloadProgress } from "@/lib/download";
 import { LINKS } from "@/lib/links";
 import { openHtmlInNewWindow, previewFileUrl, type PreviewTarget, type SharedAccess } from "@/lib/content";
 import { useSession } from "@/lib/session";
@@ -270,6 +271,8 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
   const [path, setPath] = useState<string | null>(null);
   const [mode, setMode] = useState<PreviewMode>("rendered");
   const file = files.find((item) => item.path === path) ?? main;
+  const downloadProgress = useDownloadProgress(file?.id);
+  const downloading = downloadProgress !== null;
   const previewTarget: PreviewTarget = { kind: "shared", access };
   const openUrl = (() => {
     if (file?.kind !== "html" || !version) return null;
@@ -457,8 +460,23 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
                   </Button>
                 )}
                 {data.allowDownload ? (
-                  <Button variant="ghost" size="icon-sm" title="下载这个文件" aria-label="下载这个文件" onClick={() => onDownload(file)}>
-                    <Download className="size-3.5" aria-hidden="true" />
+                  <Button
+                    variant="ghost"
+                    size={downloading && downloadProgress.percent !== null ? "sm" : "icon-sm"}
+                    className={downloading && downloadProgress.percent !== null ? "h-7 gap-1.5 px-2 text-xs text-copper-text tnum" : undefined}
+                    disabled={downloading}
+                    title={downloading ? "正在下载…" : "下载这个文件"}
+                    aria-label={downloading ? "正在下载…" : "下载这个文件"}
+                    onClick={() => onDownload(file)}
+                  >
+                    {downloading ? (
+                      <>
+                        <LoaderCircle className="size-3.5 animate-spin text-copper-text-dim" aria-hidden="true" />
+                        {downloadProgress.percent !== null && <span>{downloadProgress.percent}%</span>}
+                      </>
+                    ) : (
+                      <Download className="size-3.5" aria-hidden="true" />
+                    )}
                   </Button>
                 ) : (
                   <span className="shrink-0 text-xs text-fg-4">仅在线查看</span>

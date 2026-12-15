@@ -9,11 +9,13 @@ import {
   GitCompare,
   Hash,
   Link2,
+  LoaderCircle,
   MessageSquare,
   Terminal,
   Trash2,
 } from "lucide-react";
 import type { Artifact, ArtifactDetail, ArtifactFile, ArtifactVersion } from "@/lib/types";
+import { useDownloadProgress } from "@/lib/download";
 import { basename, formatBytes, formatDate, formatRelativeTime } from "@/lib/utils";
 import { KindIcon } from "@/components/kind-icon";
 import { Dot, SourceTag, TagChip, UserAvatar, VersionBadge } from "@/components/bits";
@@ -74,6 +76,9 @@ export function ArtifactHeader({
   // 只有发布人和管理员能删除
   const canDelete = me?.role === "admin" || me?.id === artifact.createdById;
   const main = version.files.find((item) => item.path === version.mainPath) ?? version.files[0];
+  const fileDownload = useDownloadProgress(file?.id);
+  const mainDownload = useDownloadProgress(main?.id);
+  const activeDownload = fileDownload ?? mainDownload;
   const totalSize = version.files.reduce((sum, item) => sum + item.size, 0);
   const author = detail.authors[version.authorId];
   const activeShares = detail.shares.filter((share) => shareStatus(share) === "active").length;
@@ -159,27 +164,36 @@ export function ArtifactHeader({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" disabled={!main} title={main ? `下载 ${basename(main.path)}` : "这个版本没有文件"}>
-                <Download aria-hidden="true" />
-                <span className="hidden sm:inline">下载</span>
+                {activeDownload ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+                <span className="hidden sm:inline tnum">
+                  {activeDownload ? (activeDownload.percent !== null ? `下载中 ${activeDownload.percent}%` : "下载中…") : "下载"}
+                </span>
                 <ChevronDown className="text-primary-foreground/60" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
               <DropdownMenuLabel>下载原件</DropdownMenuLabel>
               {file && (
-                <DropdownMenuItem onSelect={() => onDownload(file)}>
-                  <Download />
+                <DropdownMenuItem disabled={fileDownload !== null} onSelect={() => onDownload(file)}>
+                  {fileDownload ? <LoaderCircle className="animate-spin text-copper-text-dim!" /> : <Download />}
                   <span className="truncate">{basename(file.path)}</span>
-                  <span className="ml-auto pl-3 text-xs text-fg-4 tnum">{formatBytes(file.size)}</span>
+                  <span className="ml-auto pl-3 text-xs text-fg-4 tnum">
+                    {fileDownload ? (fileDownload.percent !== null ? `${fileDownload.percent}%` : "下载中…") : formatBytes(file.size)}
+                  </span>
                 </DropdownMenuItem>
               )}
               {main && file?.path !== main.path && (
-                <DropdownMenuItem onSelect={() => onDownload(main)}>
-                  <Download />
+                <DropdownMenuItem disabled={mainDownload !== null} onSelect={() => onDownload(main)}>
+                  {mainDownload ? <LoaderCircle className="animate-spin text-copper-text-dim!" /> : <Download />}
                   <span className="truncate">
                     {basename(main.path)}
                     <span className="ml-1.5 text-xs text-fg-4">主文件</span>
                   </span>
+                  {mainDownload && (
+                    <span className="ml-auto pl-3 text-xs text-fg-4 tnum">
+                      {mainDownload.percent !== null ? `${mainDownload.percent}%` : "下载中…"}
+                    </span>
+                  )}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>

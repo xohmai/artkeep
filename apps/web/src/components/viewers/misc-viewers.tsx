@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download, LoaderCircle } from "lucide-react";
 import type { ArtifactFile, FileKind } from "@/lib/types";
+import { useDownloadProgress } from "@/lib/download";
 import { FILE_KINDS } from "@/lib/file-kind";
 import { basename, clamp, formatBytes } from "@/lib/utils";
 import { KindIcon } from "@/components/kind-icon";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { ZoomPill } from "./zoom-pill";
 
 /** 网页：通过签名预览通道在沙箱里渲染，允许脚本和表单交互，但不开放 allow-same-origin，读不到应用的登录态。 */
@@ -115,6 +117,8 @@ interface FallbackViewerProps {
 /** 看不了内容时把话说清楚：是什么文件、为什么看不了、现在能做什么。 */
 export function FallbackViewer({ file, reason, onDownload }: FallbackViewerProps) {
   const meta = (reason && NO_PREVIEW[reason]) || BY_KIND[file.kind] || NOT_SUPPORTED;
+  const progress = useDownloadProgress(file.id);
+  const downloading = progress !== null;
   return (
     <div className="grid h-full place-items-center overflow-auto px-6">
       <div className="flex w-full max-w-sm flex-col items-center text-center animate-rise-in">
@@ -130,10 +134,22 @@ export function FallbackViewer({ file, reason, onDownload }: FallbackViewerProps
           <dd className="text-fg-2 tnum">{formatBytes(file.size)}</dd>
         </dl>
         {onDownload && (
-          <Button className="mt-5" onClick={onDownload}>
-            <Download aria-hidden="true" />
-            下载原件
-          </Button>
+          <div className="mt-5 flex w-full max-w-[240px] flex-col items-center gap-2.5">
+            <Button className="w-full" disabled={downloading} onClick={onDownload}>
+              {downloading ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+              <span className="tnum">
+                {downloading ? (progress.percent !== null ? `下载中 ${progress.percent}%` : "正在下载…") : "下载原件"}
+              </span>
+            </Button>
+            {downloading && (
+              <div className="w-full space-y-1 animate-fade-in">
+                <Progress value={progress.percent ?? 0} className="h-1.5" aria-label="下载进度" />
+                <p className="text-xs text-fg-4 tnum">
+                  {progress.total > 0 ? `${formatBytes(progress.loaded)} / ${formatBytes(progress.total)}` : formatBytes(progress.loaded)}
+                </p>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>
