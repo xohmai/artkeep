@@ -397,7 +397,7 @@ function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 完成
               </Button>
-              <Button onClick={() => void copy(credentials, () => toast.success("账号信息已复制"))}>复制账号信息</Button>
+              <Button onClick={(event) => void copy(credentials, () => toast.success("账号信息已复制"), event.currentTarget)}>复制账号信息</Button>
             </DialogFooter>
           </>
         ) : (

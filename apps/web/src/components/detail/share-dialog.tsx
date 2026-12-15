@@ -28,7 +28,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ChoiceGroup } from "@/components/choice-group";
 import { Switch } from "@/components/switch";
-import { CopyButton } from "@/components/copy-button";
+import { CopyButton, useCopy } from "@/components/copy-button";
 
 // 二维码库只在打开二维码时才下载
 const QRCodeSVG = lazy(() => import("qrcode.react").then((module) => ({ default: module.QRCodeSVG })));
@@ -55,6 +55,7 @@ export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
   const artifact = detail.artifact;
   const create = useCreateShare(artifact.id);
   const revoke = useRevokeShare(artifact.id);
+  const { copy } = useCopy();
   const [windowDays, setWindowDays] = useState<number | null>(7);
   const [withPassphrase, setWithPassphrase] = useState(false);
   const [passphrase, setPassphrase] = useState(newPassphrase);
@@ -234,9 +235,12 @@ export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => {
-              navigator.clipboard?.writeText(`${window.location.origin}/a/${artifact.id}`).catch(() => undefined);
-              toast.success("工件链接已复制", { description: "这条链接需要登录后才能打开。" });
+            onClick={(event) => {
+              void copy(
+                `${window.location.origin}/a/${artifact.id}`,
+                () => toast.success("工件链接已复制", { description: "这条链接需要登录后才能打开。" }),
+                event.currentTarget,
+              );
             }}
           >
             复制登录后可见的链接

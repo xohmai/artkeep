@@ -1,27 +1,49 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-async function writeClipboard(text: string) {
+function fallbackCopy(text: string, anchor?: HTMLElement | null): boolean {
+  // 放在当前激活的弹窗容器里：Radix Dialog 会把弹窗外锁住，挂到 document.body 会拿不到焦点导致 execCommand("copy") 静默失败
+  const ref = anchor ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const container = ref?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], dialog') ?? document.body;
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "0";
+  area.style.left = "-9999px";
+  area.style.opacity = "0";
+  area.style.pointerEvents = "none";
+  container.appendChild(area);
+  area.focus({ preventScroll: true });
+  area.select();
+  area.setSelectionRange(0, text.length);
+
   try {
-    await navigator.clipboard.writeText(text);
-    return;
+    return document.execCommand("copy");
   } catch {
-    // 非安全上下文或权限被拒时退回老办法
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
+    return false;
+  } finally {
+    container.removeChild(area);
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
+export async function writeClipboard(text: string, anchor?: HTMLElement | null): Promise<boolean> {
+  // 非安全上下文（如局域网 HTTP IP）下 navigator.clipboard 不存在，直接同步走 fallback，保留用户点击手势
+  if (window.isSecureContext && navigator.clipboard?.writeText) {
     try {
-      document.execCommand("copy");
-    } finally {
-      document.body.removeChild(area);
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // 权限被拒等情况退回 execCommand
     }
   }
+  return fallbackCopy(text, anchor);
 }
 
 export function useCopy(resetAfter = 1600) {
@@ -31,10 +53,15 @@ export function useCopy(resetAfter = 1600) {
     const timer = window.setTimeout(() => setCopied(false), resetAfter);
     return () => window.clearTimeout(timer);
   }, [copied, resetAfter]);
-  const copy = async (text: string, onCopied?: () => void) => {
-    await writeClipboard(text);
-    setCopied(true);
-    onCopied?.();
+  const copy = async (text: string, onCopied?: () => void, anchor?: HTMLElement | null): Promise<boolean> => {
+    const ok = await writeClipboard(text, anchor);
+    if (ok) {
+      setCopied(true);
+      onCopied?.();
+    } else {
+      toast.error("复制失败，请手动选中文本复制");
+    }
+    return ok;
   };
   return { copied, copy };
 }
@@ -64,7 +91,7 @@ export function CopyButton({ value, label = "复制", onCopied, variant = "ghost
       aria-label={copied ? "已复制" : label}
       onClick={(event) => {
         event.stopPropagation();
-        void copy(value, onCopied);
+        void copy(value, onCopied, event.currentTarget);
       }}
     >
       {copied ? <Check className="text-copper-text-dim" aria-hidden="true" /> : <Copy aria-hidden="true" />}
