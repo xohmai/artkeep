@@ -143,7 +143,8 @@ function guardInside(root: string | null): (absolutePath: string) => void {
 const LISTING_LIMIT = 50;
 
 function registerTools(server: McpServer, client: ArtkeepClient, options: McpOptions): void {
-  const guard = guardInside(allowedRoot(options));
+  const root = allowedRoot(options);
+  const guard = guardInside(root);
   const id = z.string().describe("工件 ID，形如 k3f9x2");
 
   server.registerTool(
@@ -153,10 +154,10 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
       description:
         "把本地的一个文件或一个目录发布到团队的 Artkeep 工件库，返回可以在浏览器里打开的链接。" +
         "适合保存要给同事看的成果：报告、图表、导出的数据、生成的网页。目录里的文件按相对路径保留。" +
-        "只能读取这个服务启动时所在目录里的文件。" +
+        "只能读取允许根目录（默认启动目录，或 ARTKEEP_MCP_ROOT）里的文件；相对路径按该根目录解析。" +
         "给了 artifactId 就是给已有的工件追加一个新版本：每个版本都是完整的快照，要把这个版本的全部文件都带上；工件的链接不变，始终指向最新的版本。",
       inputSchema: {
-        path: z.string().describe("本地的文件或目录"),
+        path: z.string().min(1).describe("本地的文件或目录"),
         artifactId: id.optional().describe("要追加版本的话写工件 ID。不写就是新建工件"),
         title: z.string().max(120).optional().describe("标题。不写就用文件名或目录名"),
         description: z.string().max(500).optional().describe("描述"),
@@ -170,7 +171,10 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
     },
     (input) =>
       attempt(async () => {
-        const { artifact, version, size, appended } = await publishPaths(client, [input.path], { ...input, source: "mcp" }, guard);
+        const trimmed = input.path.trim();
+        if (!trimmed) return fail("请提供要发布的文件或目录路径");
+        const target = root !== null && !path.isAbsolute(trimmed) ? path.resolve(root, trimmed) : trimmed;
+        const { artifact, version, size, appended } = await publishPaths(client, [target], { ...input, source: "mcp" }, guard);
         const paths = version.files.map((file) => file.path);
         return show({
           id: artifact.id,

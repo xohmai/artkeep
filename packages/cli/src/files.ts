@@ -48,7 +48,7 @@ function walkDirectory(rootAbs: string, currentAbs: string, prefix: string, out:
 
 /** 收集一个或多个本地文件/目录。单个目录时内部路径相对该目录；多个路径时各自按名展开 */
 export function collectLocalPaths(inputs: string[]): LocalFileEntry[] {
-  if (inputs.length === 0) throw new CliError("请指定要发布的文件或目录路径", "empty_paths");
+  if (inputs.length === 0 || inputs.some((item) => !item.trim())) throw new CliError("请指定要发布的文件或目录路径", "empty_paths");
   const resolved = inputs.map((item) => path.resolve(item));
   const files: LocalFileEntry[] = [];
   const seenRel = new Set<string>();

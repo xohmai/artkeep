@@ -288,6 +288,8 @@ describe("本地 MCP 服务", () => {
     const before = (await agent.data("list_artifacts", {})).total;
 
     assert.match(await rejected({ title: "没有给路径" }), /path/);
+    assert.match(await rejected({ path: "" }), /path|>=1|too_small/i);
+    assert.match(await rejected({ path: "   " }), /请提供要发布的文件或目录路径/);
     assert.match(await rejected({ path: "site", tags: ["一", "二", "三", "四", "五", "六", "七", "八", "九"] }), /tags/);
     assert.match(await rejected({ path: "site", title: "x".repeat(121) }), /title/);
     assert.match(await rejected({ id: "abc123", expiresDays: 0 }, "share_artifact"), /expiresDays/);
@@ -313,6 +315,15 @@ describe("本地 MCP 服务", () => {
       try {
         const allowed = await scoped.data("publish_artifact", { path: outside, title: "换个目录" });
         assert.equal(allowed.fileCount, 1);
+
+        // 启动目录（site.dir）和 ARTKEEP_MCP_ROOT 不同时，相对路径也按 ARTKEEP_MCP_ROOT 解析
+        const byRelative = await scoped.data("publish_artifact", { path: "secret.txt", title: "相对路径" });
+        assert.equal(byRelative.fileCount, 1);
+        assert.deepEqual(byRelative.files, ["secret.txt"]);
+
+        const escaped = await scoped.call("publish_artifact", { path: path.join("..", path.basename(site.dir), "site") });
+        assert.equal(escaped.isError, true);
+        assert.match(escaped.content[0].text, /不在允许读取的目录里/);
       } finally {
         await scoped.close();
       }
