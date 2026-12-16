@@ -42,7 +42,7 @@ Add to your AI agent's MCP configuration:
 ```
 
 - **Tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
-- **Directory scope**: Reads files directly from disk, restricted to the startup working directory by default. Set `ARTKEEP_MCP_ROOT` to allow a specific workspace root (relative paths resolve against it), or `ARTKEEP_MCP_ALLOW_ANY=1` to allow any path.
+- **Directory scope**: Reads files directly from disk, restricted to the startup working directory by default. Set `ARTKEEP_MCP_ROOT` to allow a shared workspace root, or `ARTKEEP_MCP_ALLOW_ANY=1` to allow any path. Relative paths resolve against the allowed root (not the agent's session cwd), so prefer passing absolute paths to `publish_artifact`.
 - **Agent skill**: `npx skills add xohmai/artkeep`
 
 ## License

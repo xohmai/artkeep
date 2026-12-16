@@ -31,10 +31,10 @@ Artkeep 是团队自己的工件库。文件发布上去之后有一个固定的
 MCP：
 
 ```json
-{ "path": "dist/report", "title": "2026 年 Q1 销售报告", "tags": ["销售", "季度"], "mainPath": "index.html" }
+{ "path": "/path/to/project/dist/report", "title": "2026 年 Q1 销售报告", "tags": ["销售", "季度"], "mainPath": "index.html" }
 ```
 
-- `path` 是本地的文件或目录，只能在这个 MCP 服务启动时所在的目录里。
+- `path` 是本地的文件或目录，**优先传绝对路径**。MCP 服务的相对路径按其允许根目录（`ARTKEEP_MCP_ROOT` 或 MCP 进程启动目录）解析，通常不是当前会话的工作目录；若传相对路径且目录不一致会报「找不到文件或目录」。
 - 发布目录时里面的文件按相对路径整个保留；是网页之类的多文件成果时，用 `mainPath` 指定默认打开的入口。
 - 返回里有 `id`、`url`、`version` 和文件清单。**把 `url` 告诉用户**，这是他们要的东西。
 
@@ -72,7 +72,7 @@ artkeep publish 报告.pdf --title "2026 年 Q1 销售报告" --tag 销售 --tag
 1. `list_artifacts` `{ "q": "客户流失" }` → 拿到 `id`。
 2. `read_artifact` `{ "id": "k3f9x2" }` → 看到最新是 `version: 3`，文件有 `流失明细.csv`、`说明.md`，评论里有一条「口径改成按合同到期日」。
 3. `read_artifact` `{ "id": "k3f9x2", "path": "流失明细.csv" }` → 读出数据，按新口径改好。
-4. `publish_artifact` `{ "artifactId": "k3f9x2", "path": "out", "message": "按合同到期日重算了口径", "baseline": 3 }`，`out` 里放着改好的两个文件。
+4. `publish_artifact` `{ "artifactId": "k3f9x2", "path": "/path/to/project/out", "message": "按合同到期日重算了口径", "baseline": 3 }`，`out` 里放着改好的两个文件。
 5. 告诉用户：已更新到 v4，链接不变。
 
 读文件时返回两段：第一段是 JSON（路径、版本、大小、有没有被截断），第二段是正文。正文最多给 256 KB，超了会截断并标出 `truncated: true`。PDF、图片、Word 这类二进制文件读不成文本，想看内容用 `open_artifact`，要取回文件用命令行 `artkeep get`。
@@ -94,7 +94,8 @@ artkeep publish 报告.pdf --title "2026 年 Q1 销售报告" --tag 销售 --tag
 
 把工具返回的错误原样告诉用户，里面已经写清楚了原因和下一步。常见的几种：
 
-- **不在允许读取的目录里**：MCP 服务只能读它启动时所在的目录。文件在别处的话，让用户把环境变量 `ARTKEEP_MCP_ROOT` 设成那个目录再重启，或者改用命令行。
+- **不在允许读取的目录里**：MCP 服务只能读其允许根目录（默认启动目录或 `ARTKEEP_MCP_ROOT`）内的文件。文件在别处的话，让用户把环境变量 `ARTKEEP_MCP_ROOT` 设成更高层目录再重启，或者改用命令行。
+- **相对路径找不到文件**：MCP 的相对路径按允许根目录而非当前会话目录解析，直接改传文件的绝对路径即可。
 - **线上已经到 vN，你读的是 vM**：有人在你之前追加了版本。重新读一遍再发。
 - **密钥没有效**：让用户重新运行 `artkeep login`。
 

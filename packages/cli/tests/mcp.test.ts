@@ -92,10 +92,15 @@ describe("本地 MCP 服务", () => {
     assert.equal(byName.publish_artifact.annotations?.readOnlyHint, false);
     for (const tool of tools) assert.ok(tool.description && tool.description.length > 10, `${tool.name} 要有说明`);
     assert.ok(Object.keys(byName.publish_artifact.inputSchema.properties ?? {}).includes("baseline"), "发布工具的参数要写在协议里");
+    const pathProp = (byName.publish_artifact.inputSchema.properties as Record<string, { description?: string }>).path;
+    assert.match(pathProp.description ?? "", /优先传绝对路径/);
+    assert.ok((pathProp.description ?? "").includes(fs.realpathSync(site.dir)), "参数说明里应暴露当前允许根目录");
   });
 
   it("带着给 agent 的使用说明", async () => {
-    assert.match(agent.client.getInstructions() ?? "", /Artkeep/);
+    const instructions = agent.client.getInstructions() ?? "";
+    assert.match(instructions, /Artkeep/);
+    assert.match(instructions, /优先传绝对路径/);
   });
 
   it("publish_artifact 发布目录，read_artifact 读回信息和文件内容", async () => {
@@ -324,6 +329,18 @@ describe("本地 MCP 服务", () => {
         const escaped = await scoped.call("publish_artifact", { path: path.join("..", path.basename(site.dir), "site") });
         assert.equal(escaped.isError, true);
         assert.match(escaped.content[0].text, /不在允许读取的目录里/);
+
+        // 相对路径找不到时，明确告知是按允许根目录解析并提示改传绝对路径
+        const missingRel = await scoped.call("publish_artifact", { path: "docs/missing.md" });
+        assert.equal(missingRel.isError, true);
+        assert.match(missingRel.content[0].text, /找不到文件或目录/);
+        assert.match(missingRel.content[0].text, /允许根目录/);
+        assert.match(missingRel.content[0].text, /改传绝对路径/);
+
+        // 工具描述动态暴露当前的 ARTKEEP_MCP_ROOT
+        const { tools: scopedTools } = await scoped.client.listTools();
+        const publishTool = scopedTools.find((tool) => tool.name === "publish_artifact")!;
+        assert.ok((publishTool.description ?? "").includes(fs.realpathSync(outside)));
       } finally {
         await scoped.close();
       }

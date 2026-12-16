@@ -82,7 +82,7 @@ Every command supports `--json`. Directory uploads preserve relative paths and a
 ```
 
 - **8 tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
-- **Directory boundary**: By default, `publish_artifact` can only read files inside the MCP server's working directory. For global MCP configs (e.g. Claude Desktop, Cursor, Antigravity), set `env.ARTKEEP_MCP_ROOT` to your workspace root (relative paths resolve against it), or `env.ARTKEEP_MCP_ALLOW_ANY: "1"` to disable the restriction.
+- **Directory boundary**: By default, `publish_artifact` can only read files inside the MCP server's working directory. For global MCP configs (e.g. Claude Desktop, Cursor, Antigravity), set `env.ARTKEEP_MCP_ROOT` to a shared workspace root (or `env.ARTKEEP_MCP_ALLOW_ANY: "1"` to disable the restriction). Relative paths resolve against `ARTKEEP_MCP_ROOT` (not the agent's session cwd), so prefer passing absolute paths.
 
 ### Agent Skill
 

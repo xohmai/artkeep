@@ -82,7 +82,7 @@ artkeep share <id> --days 7                                        # 创建分�
 ```
 
 - **8 个工具**：`publish_artifact`、`list_artifacts`、`read_artifact`、`open_artifact`、`share_artifact`、`delete_artifact`、`comment_list`、`comment_create`。
-- **目录权限边界**：默认仅允许发布 MCP 进程启动目录内的文件。在全局配置（如 Claude Desktop、Cursor、Antigravity）中跨项目使用时，可设置 `env.ARTKEEP_MCP_ROOT` 指定工作根目录（相对路径按该目录解析），或设置 `env.ARTKEEP_MCP_ALLOW_ANY: "1"` 解除目录限制。
+- **目录权限边界**：默认仅允许发布 MCP 进程启动目录内的文件。在全局配置（如 Claude Desktop、Cursor、Antigravity）中跨项目使用时，可设置 `env.ARTKEEP_MCP_ROOT` 指定统一的工作根目录（或设置 `env.ARTKEEP_MCP_ALLOW_ANY: "1"` 解除限制）。相对路径按该根目录而非会话当前目录解析，调用 `publish_artifact` 时优先传绝对路径。
 
 ### Agent Skill
 

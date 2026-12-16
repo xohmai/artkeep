@@ -142,10 +142,13 @@ function guardInside(root: string | null): (absolutePath: string) => void {
 /** 返回给模型的文件清单最多列这么多 */
 const LISTING_LIMIT = 50;
 
-function registerTools(server: McpServer, client: ArtkeepClient, options: McpOptions): void {
-  const root = allowedRoot(options);
+function registerTools(server: McpServer, client: ArtkeepClient, options: McpOptions, root: string | null): void {
   const guard = guardInside(root);
   const id = z.string().describe("工件 ID，形如 k3f9x2");
+  const rootScope =
+    root !== null
+      ? `只能读取允许根目录（${root}）里的文件，请优先传绝对路径（相对路径按 ${root} 而非当前会话工作目录解析）。`
+      : "请优先传绝对路径（相对路径按 MCP 进程启动目录解析）。";
 
   server.registerTool(
     "publish_artifact",
@@ -154,10 +157,17 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
       description:
         "把本地的一个文件或一个目录发布到团队的 Artkeep 工件库，返回可以在浏览器里打开的链接。" +
         "适合保存要给同事看的成果：报告、图表、导出的数据、生成的网页。目录里的文件按相对路径保留。" +
-        "只能读取允许根目录（默认启动目录，或 ARTKEEP_MCP_ROOT）里的文件；相对路径按该根目录解析。" +
+        rootScope +
         "给了 artifactId 就是给已有的工件追加一个新版本：每个版本都是完整的快照，要把这个版本的全部文件都带上；工件的链接不变，始终指向最新的版本。",
       inputSchema: {
-        path: z.string().min(1).describe("本地的文件或目录"),
+        path: z
+          .string()
+          .min(1)
+          .describe(
+            root !== null
+              ? `要发布的本地文件或目录，优先传绝对路径（允许根目录：${root}；相对路径按该目录而非会话工作目录解析）`
+              : "要发布的本地文件或目录，优先传绝对路径（相对路径按 MCP 进程启动目录解析）",
+          ),
         artifactId: id.optional().describe("要追加版本的话写工件 ID。不写就是新建工件"),
         title: z.string().max(120).optional().describe("标题。不写就用文件名或目录名"),
         description: z.string().max(500).optional().describe("描述"),
@@ -173,8 +183,22 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
       attempt(async () => {
         const trimmed = input.path.trim();
         if (!trimmed) return fail("请提供要发布的文件或目录路径");
-        const target = root !== null && !path.isAbsolute(trimmed) ? path.resolve(root, trimmed) : trimmed;
-        const { artifact, version, size, appended } = await publishPaths(client, [target], { ...input, source: "mcp" }, guard);
+        const isRel = !path.isAbsolute(trimmed);
+        const target = root !== null && isRel ? path.resolve(root, trimmed) : trimmed;
+        let published: Awaited<ReturnType<typeof publishPaths>>;
+        try {
+          published = await publishPaths(client, [target], { ...input, source: "mcp" }, guard);
+        } catch (error) {
+          if (isRel && error instanceof CliError && error.code === "path_not_found") {
+            const resolvedTarget = path.resolve(target);
+            const rootLabel = root !== null ? `允许根目录 ${root}` : `MCP 进程目录 ${process.cwd()}`;
+            return fail(
+              `找不到文件或目录：${resolvedTarget}（传入的是相对路径「${trimmed}」，MCP 按${rootLabel}解析而非当前会话工作目录；请改传绝对路径）`,
+            );
+          }
+          throw error;
+        }
+        const { artifact, version, size, appended } = published;
         const paths = version.files.map((file) => file.path);
         return show({
           id: artifact.id,
@@ -386,15 +410,24 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
   );
 }
 
-const INSTRUCTIONS =
-  "Artkeep 是团队的工件库。文件、文档和数据用 publish_artifact 发布上去之后，同事可以在浏览器里查阅、评论和分享，" +
-  "别的 agent 也能用 list_artifacts 找到它、用 read_artifact 按路径取出文件接着做。" +
-  "完成了一件值得留存或要交给别人看的东西时发布它，并把返回的链接告诉用户；发布新版本之前先用 read_artifact 看看有没有新的评论。";
+function buildInstructions(root: string | null): string {
+  const pathHint =
+    root !== null
+      ? `调用 publish_artifact 时请优先传绝对路径（允许根目录：${root}；若传相对路径，将按该目录而非当前会话工作目录解析）。`
+      : "调用 publish_artifact 时请优先传绝对路径（若传相对路径，将按 MCP 进程启动目录解析）。";
+  return (
+    "Artkeep 是团队的工件库。文件、文档和数据用 publish_artifact 发布上去之后，同事可以在浏览器里查阅、评论和分享，" +
+    "别的 agent 也能用 list_artifacts 找到它、用 read_artifact 按路径取出文件接着做。" +
+    "完成了一件值得留存或要交给别人看的东西时发布它，并把返回的链接告诉用户；发布新版本之前先用 read_artifact 看看有没有新的评论。" +
+    pathHint
+  );
+}
 
 export async function runMcpServer(options: McpOptions): Promise<void> {
+  const root = allowedRoot(options);
   const client = new ArtkeepClient({ server: options.server, token: options.token });
-  const server = new McpServer({ name: "artkeep", version }, { instructions: INSTRUCTIONS });
-  registerTools(server, client, options);
+  const server = new McpServer({ name: "artkeep", version }, { instructions: buildInstructions(root) });
+  registerTools(server, client, options, root);
   // 凭证或者服务端有问题的话早点在标准错误上说一声，不然只会看到每个工具都调用失败
   void client.me().catch((error: unknown) => {
     process.stderr.write(`artkeep mcp: 连不上服务端，或者凭证没有效：${errorMessage(error)}\n`);
