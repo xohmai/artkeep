@@ -238,8 +238,8 @@ describe("命令行", () => {
     const result = await site.cli(["list", "--q", "季度"]);
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /共 1 个工件/);
-    assert.match(result.stdout, /ID\s+标题\s+版本\s+文件\s+大小\s+创建者\s+更新时间\s+分享/);
-    assert.match(result.stdout, /季度报告\s+v2\s+5\s+/);
+    assert.match(result.stdout, /ID\s+标题\s+可见\s+版本\s+文件\s+大小\s+创建者\s+更新时间\s+分享/);
+    assert.match(result.stdout, /季度报告\s+私密\s+v2\s+5\s+/);
     assert.match(result.stdout, /王小明/);
 
     const none = await site.cli(["list", "--tag", "不存在的标签"]);
@@ -445,6 +445,39 @@ describe("命令行", () => {
     const unknown = await site.cli(["unshare", reportId, "--share", "不存在"]);
     assert.equal(unknown.code, 1);
     assert.match(unknown.stderr, /没有这样一条分享链接/);
+  });
+
+  /* ---------- 可见范围 ---------- */
+
+  it("publish --team/--private、visibility 切换与 list --visibility 筛选", async () => {
+    const file = path.join(site.dir, "vis.md");
+    fs.writeFileSync(file, "visibility test\n");
+
+    const priv = json(await site.cli(["publish", file, "--title", "默认私密工件", "--json"]));
+    assert.equal(priv.visibility, "private");
+
+    const team = json(await site.cli(["publish", file, "--title", "直接团队开放", "--team", "--json"]));
+    assert.equal(team.visibility, "team");
+
+    const conflict = await site.cli(["publish", file, "--team", "--private"]);
+    assert.equal(conflict.code, 1);
+    assert.match(conflict.stderr, /不能同时使用/);
+
+    const onlyTeam = json(await site.cli(["list", "--visibility", "team", "--json"]));
+    assert.ok(onlyTeam.items.some((item: { id: string }) => item.id === team.id));
+    assert.ok(!onlyTeam.items.some((item: { id: string }) => item.id === priv.id));
+
+    const opened = json(await site.cli(["visibility", priv.id, "team", "--json"]));
+    assert.equal(opened.visibility, "team");
+    assert.equal(json(await site.cli(["get", priv.id, "--json"])).visibility, "team");
+
+    const closed = await site.cli(["visibility", priv.id, "private"]);
+    assert.equal(closed.code, 0, closed.stderr);
+    assert.match(closed.stdout, /仅自己可见/);
+
+    // 清理测试创建的两个临时工件
+    await site.cli(["delete", priv.id, "--yes"]);
+    await site.cli(["delete", team.id, "--yes"]);
   });
 
   /* ---------- 删除 ---------- */

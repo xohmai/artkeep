@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import type { ArtifactSummary } from "@/lib/types";
 import { formatBytes, formatRelativeTime } from "@/lib/utils";
+import { useCurrentUser } from "@/lib/session";
 import { KindIcon } from "@/components/kind-icon";
-import { KindLabel, TagChip, UserAvatar, VersionBadge } from "@/components/bits";
+import { KindLabel, TagChip, UserAvatar, VersionBadge, VisibilityBadge } from "@/components/bits";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** 列表视图：信息更密，适合按项目、创建者扫一眼。 */
 export function ArtifactTable({ items }: { items: ArtifactSummary[] }) {
+  const me = useCurrentUser();
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-card shadow-card">
       <table className="w-full border-collapse text-left text-[13px]">
@@ -40,13 +42,22 @@ export function ArtifactTable({ items }: { items: ArtifactSummary[] }) {
                   <div className="flex items-start gap-3">
                     <KindIcon kind={item.mainKind} path={item.mainPath} size="sm" className="mt-0.5" />
                     <div className="min-w-0">
-                      <Link
-                        to="/a/$artifactId"
-                        params={{ artifactId: item.id }}
-                        className="block truncate-2 text-[14px] leading-[1.45] font-medium text-foreground outline-none transition-colors group-hover:text-copper-text-bright focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {item.title}
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to="/a/$artifactId"
+                          params={{ artifactId: item.id }}
+                          className="min-w-0 truncate-2 text-[14px] leading-[1.45] font-medium text-foreground outline-none transition-colors group-hover:text-copper-text-bright focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {item.title}
+                        </Link>
+                        {item.visibility === "private" && (
+                          <VisibilityBadge
+                            visibility="private"
+                            foreignPrivate={Boolean(me && me.id !== item.createdById)}
+                            size="sm"
+                          />
+                        )}
+                      </div>
                       <p className="mt-0.5 hidden truncate text-[12.5px] text-fg-3 sm:block">{item.description}</p>
                       {item.tags.length > 0 && (
                         <div className="mt-1.5 hidden flex-wrap gap-1 xl:flex">

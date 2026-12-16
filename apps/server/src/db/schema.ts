@@ -2,7 +2,7 @@
    drizzle/ 里已经生成的迁移不要手改，服务端启动时会按顺序执行它们。 */
 
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import type { ApiKeyScope, AuditAction, DeviceStatus, FileKind, PublishSource, Role, UserStatus } from "@artkeep/contract/types";
+import type { ApiKeyScope, AuditAction, DeviceStatus, FileKind, PublishSource, Role, UserStatus, Visibility } from "@artkeep/contract/types";
 
 const ms = (name: string) => integer(name, { mode: "number" });
 const flag = (name: string) => integer(name, { mode: "boolean" });
@@ -99,6 +99,8 @@ export const artifacts = sqliteTable(
     description: text("description").notNull(),
     tags: text("tags", { mode: "json" }).$type<string[]>().notNull(),
     projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
+    /** 存量迁移默认 team，新建工件按站点默认设置或用户选择写入 */
+    visibility: text("visibility").$type<Visibility>().notNull().default("team"),
     createdById: text("created_by_id")
       .notNull()
       .references(() => users.id),
@@ -121,6 +123,7 @@ export const artifacts = sqliteTable(
     index("artifacts_project_idx").on(t.projectId),
     index("artifacts_creator_idx").on(t.createdById),
     index("artifacts_updated_idx").on(t.updatedAt),
+    index("artifacts_visibility_idx").on(t.visibility),
   ],
 );
 

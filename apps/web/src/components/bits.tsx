@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Bot, CloudUpload, Terminal } from "lucide-react";
-import type { FileKind, PublishSource } from "@/lib/types";
+import { Bot, CloudUpload, Lock, Terminal, Users } from "lucide-react";
+import type { FileKind, PublishSource, Visibility } from "@/lib/types";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { FILE_KINDS } from "@/lib/file-kind";
@@ -16,6 +16,47 @@ export function VersionBadge({ n, className, size = "default" }: { n: number; cl
 }
 
 export const SOURCE_LABEL: Record<PublishSource, string> = { cli: "CLI", mcp: "MCP", web: "网页" };
+
+/** 可见范围徽章：私密用锁图标，团队开放用成员图标 */
+export function VisibilityBadge({
+  visibility,
+  foreignPrivate,
+  className,
+  size = "default",
+}: {
+  visibility: Visibility;
+  /** 管理员查看其他成员的私密工件时标出来 */
+  foreignPrivate?: boolean;
+  className?: string;
+  size?: "sm" | "default";
+}) {
+  const isPrivate = visibility === "private";
+  const Icon = isPrivate ? Lock : Users;
+  const label = isPrivate ? (foreignPrivate ? "他人私密" : "仅自己可见") : "团队可见";
+  const title = isPrivate
+    ? foreignPrivate
+      ? "其他成员的私密工件，仅创建者和管理员可见"
+      : "仅创建者和管理员可见"
+    : "站点内所有登录成员均可查看";
+  return (
+    <span
+      title={title}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-sm border font-sans leading-none",
+        size === "sm" ? "h-5 px-1.5 text-[11px]" : "h-6 px-2 text-xs",
+        isPrivate
+          ? foreignPrivate
+            ? "border-copper-line/70 bg-copper-wash text-copper-text"
+            : "border-line-2 bg-secondary/80 text-fg-2"
+          : "border-info/25 bg-info/10 text-info",
+        className,
+      )}
+    >
+      <Icon className="size-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  );
+}
 
 /** 发布入口：CLI 和 MCP 来自 agent，用铜琥珀色；网页上传用中性色。 */
 export function SourceTag({ source, className, iconOnly }: { source: PublishSource; className?: string; iconOnly?: boolean }) {

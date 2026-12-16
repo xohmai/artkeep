@@ -78,11 +78,21 @@ describe("本地 MCP 服务", () => {
     await site.close();
   });
 
-  it("提供八个工具，名称和规格里的一致，只读的和会删东西的都标了出来", async () => {
+  it("提供九个工具，名称和规格里的一致，只读的和会删东西的都标了出来", async () => {
     const { tools } = await agent.client.listTools();
     assert.deepEqual(
       tools.map((tool) => tool.name).sort(),
-      ["comment_create", "comment_list", "delete_artifact", "list_artifacts", "open_artifact", "publish_artifact", "read_artifact", "share_artifact"],
+      [
+        "comment_create",
+        "comment_list",
+        "delete_artifact",
+        "list_artifacts",
+        "open_artifact",
+        "publish_artifact",
+        "read_artifact",
+        "set_artifact_visibility",
+        "share_artifact",
+      ],
     );
     const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
     for (const name of ["list_artifacts", "read_artifact", "comment_list", "open_artifact"]) {
@@ -111,6 +121,7 @@ describe("本地 MCP 服务", () => {
       description: "第一季度的收入",
     });
     assert.equal(published.title, "季度报告");
+    assert.equal(published.visibility, "private");
     assert.equal(published.version, 1);
     assert.equal(published.appended, false);
     assert.equal(published.fileCount, 5);
@@ -355,7 +366,7 @@ describe("本地 MCP 服务", () => {
       for (let waited = 0; waited < 50 && !broken.stderr().includes("凭证没有效"); waited += 1) await delay(100);
       assert.match(broken.stderr(), /artkeep mcp: 连不上服务端，或者凭证没有效/);
       const { tools } = await broken.client.listTools();
-      assert.equal(tools.length, 8);
+      assert.equal(tools.length, 9);
       const failed = await broken.call("list_artifacts", {});
       assert.equal(failed.isError, true);
       assert.match(failed.content[0].text, /密钥没有效/);
@@ -380,5 +391,21 @@ describe("本地 MCP 服务", () => {
     await assert.rejects(client.connect(transport));
     for (let waited = 0; waited < 50 && !logged.includes("还没有登录"); waited += 1) await delay(100);
     assert.match(logged, /artkeep: 还没有登录 Artkeep/);
+  });
+
+  it("set_artifact_visibility 可切换可见范围，list_artifacts 支持按可见范围筛选", async () => {
+    const created = await agent.data("publish_artifact", { path: "site/index.html", title: "MCP 可见性测试" });
+    assert.equal(created.visibility, "private");
+
+    const opened = await agent.data("set_artifact_visibility", { id: created.id, visibility: "team" });
+    assert.equal(opened.visibility, "team");
+
+    const teamList = await agent.data("list_artifacts", { visibility: "team" });
+    assert.ok(teamList.items.some((item: { id: string; visibility: string }) => item.id === created.id && item.visibility === "team"));
+
+    const detail = await agent.data("read_artifact", { id: created.id });
+    assert.equal(detail.visibility, "team");
+
+    await agent.data("delete_artifact", { id: created.id, confirm: true });
   });
 });

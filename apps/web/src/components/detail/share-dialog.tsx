@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link2, Lock, QrCode, ShieldCheck } from "lucide-react";
-import type { ArtifactDetail, ShareLink } from "@/lib/types";
+import { Link2, Lock, QrCode, ShieldCheck, Users } from "lucide-react";
+import type { ArtifactDetail, ShareLink, Visibility } from "@/lib/types";
 import { toast } from "sonner";
-import { useCreateShare, useRevokeShare } from "@/api/queries";
+import { useCreateShare, useRevokeShare, useUpdateVisibility } from "@/api/queries";
+import { useCurrentUser } from "@/lib/session";
 import { shareStatus, shareUrl } from "@/lib/share";
 import { formatExpiry, formatRelativeTime, cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -50,11 +51,14 @@ function newPassphrase() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
-/** 分享管理：已有的链接、新建链接（可选口令、有效期、能否下载）、随时撤回。 */
+/** 分享管理：团队内可见范围、已有的公开分享链接、新建链接（可选口令、有效期、能否下载）、随时撤回。 */
 export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
   const artifact = detail.artifact;
+  const me = useCurrentUser();
+  const canManage = me?.role === "admin" || me?.id === artifact.createdById;
   const create = useCreateShare(artifact.id);
   const revoke = useRevokeShare(artifact.id);
+  const updateVisibility = useUpdateVisibility(artifact.id);
   const { copy } = useCopy();
   const [windowDays, setWindowDays] = useState<number | null>(7);
   const [withPassphrase, setWithPassphrase] = useState(false);
@@ -90,13 +94,62 @@ export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
     );
   };
 
+  const isTeam = artifact.visibility === "team";
+
+  const changeVisibility = (next: Visibility) => {
+    if (next === artifact.visibility) return;
+    updateVisibility.mutate(next, {
+      onSuccess: () =>
+        toast.success(next === "team" ? "已在团队中开放" : "已改为仅自己可见", {
+          description: next === "team" ? "所有登录成员现在都可以查看这个工件。" : "现在只有创建者和管理员可见；已有公开分享链接不受影响。",
+        }),
+      onError: (error: Error) => toast.error(error.message || "可见范围没有修改成功"),
+    });
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>分享</DialogTitle>
-          <DialogDescription className="break-words">拿到链接的人不用登录就能查看「{artifact.title}」，链接始终指向最新版本。</DialogDescription>
+          <DialogTitle>分享与可见范围</DialogTitle>
+          <DialogDescription className="break-words">管理「{artifact.title}」在团队内的可见范围，或创建免登录的公开分享链接。</DialogDescription>
         </DialogHeader>
+
+        <section className="grid gap-2.5 rounded-lg border border-line bg-card/70 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-md border",
+                  isTeam ? "border-info/30 bg-info/10 text-info" : "border-line-2 bg-ink-950/50 text-fg-2",
+                )}
+              >
+                {isTeam ? <Users className="size-4" aria-hidden="true" /> : <Lock className="size-4" aria-hidden="true" />}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13.5px] font-medium text-foreground">{isTeam ? "团队成员可见" : "仅自己可见"}</p>
+                <p className="text-xs text-fg-3">
+                  {isTeam
+                    ? "站点内所有登录成员均可查看、评论、追加版本和分享。"
+                    : "只有创建者和管理员可见；在团队中开放后其他同事才能看到。"}
+                </p>
+              </div>
+            </div>
+            {canManage && (
+              <ChoiceGroup
+                size="sm"
+                aria-label="团队内可见范围"
+                options={[
+                  { value: "private", label: "仅自己" },
+                  { value: "team", label: "团队开放" },
+                ]}
+                value={artifact.visibility}
+                onChange={(next) => changeVisibility(next as Visibility)}
+                disabled={updateVisibility.isPending}
+              />
+            )}
+          </div>
+        </section>
 
         {detail.shares.length > 0 && (
           <section className="grid gap-2">
@@ -190,7 +243,7 @@ export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
         )}
 
         <section className="grid gap-3 border-t border-line pt-4">
-          <h3 className="text-[13px] font-medium text-fg-2">{detail.shares.length > 0 ? "再建一条链接" : "新建链接"}</h3>
+          <h3 className="text-[13px] font-medium text-fg-2">{detail.shares.length > 0 ? "再建一条公开分享链接" : "创建公开分享链接"}</h3>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <label className="inline-flex items-center gap-3 text-[13px] text-fg-3">
               有效期
@@ -228,7 +281,7 @@ export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
           </div>
           <p className="relative pl-5 text-xs leading-5 text-fg-4">
             <ShieldCheck className="absolute top-px left-0 size-3.5 shrink-0 text-fg-3" aria-hidden="true" />
-            删除工件时会同时撤回其所有分享链接。
+            拿到链接的人不用登录即可查看最新版本（即使工件设为仅自己可见也有效）。删除工件时会同时撤回其所有分享链接。
           </p>
         </section>
 
@@ -238,12 +291,15 @@ export function ShareDialog({ open, onOpenChange, detail }: ShareDialogProps) {
             onClick={(event) => {
               void copy(
                 `${window.location.origin}/a/${artifact.id}`,
-                () => toast.success("工件链接已复制", { description: "这条链接需要登录后才能打开。" }),
+                () =>
+                  toast.success("工件链接已复制", {
+                    description: isTeam ? "团队成员登录后即可打开这条链接。" : "当前仅自己和管理员可见，在团队中开放后同事才能打开。",
+                  }),
                 event.currentTarget,
               );
             }}
           >
-            复制登录后可见的链接
+            {isTeam ? "复制团队链接" : "复制工件链接"}
           </Button>
           <Button onClick={submit} disabled={create.isPending}>
             {create.isPending ? "正在创建…" : detail.shares.length > 0 ? "再建一条" : "创建链接"}

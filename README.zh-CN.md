@@ -8,7 +8,7 @@
 
 - **版本化工件**：每个版本都是保留相对目录结构的完整文件快照，工件链接固定且始终指向最新版本。
 - **开箱在线预览**：支持 Markdown、PDF、Word、Excel/CSV、图片、音视频、代码以及多文件 HTML（独立沙箱预览），任意格式均可下载原件。
-- **人机协作与分享**：支持按版本评论（区分人与 Agent）、`baseline` 乐观锁防并发覆盖，以及带有效期、口令且可随时撤回的公开分享链接。
+- **人机协作与权限**：支持按工件设置可见范围（默认仅自己与管理员可见，可随时在团队中开放，站点默认范围可在管理后台调整）、按版本评论（区分人与 Agent）、`baseline` 乐观锁防并发覆盖，以及带有效期、口令且可随时撤回的公开分享链接。
 - **轻量自部署**：单个 Docker 容器运行，数据库、文件与签名密钥全部存放在 `/data`，备份迁移只带这一个卷。
 
 ## 快速部署（Docker）
@@ -57,9 +57,10 @@ artkeep login --server https://artkeep.example.com --token <API密钥>
 ### 常用 CLI 命令
 
 ```bash
-artkeep publish report.pdf --title "Q1 报告" --tag 销售            # 新建工件
+artkeep publish report.pdf --title "Q1 报告" --tag 销售            # 新建工件（默认仅自己可见，加 --team 对团队开放）
 artkeep publish <id> dist/ --message "更新图表"                    # 追加版本
-artkeep list --tag 销售                                            # 搜索与筛选
+artkeep visibility <id> team                                       # 在团队中开放（或改为 private）
+artkeep list --tag 销售                                            # 搜索与筛选（支持 --visibility、管理员可用 --all）
 artkeep get <id> --path data.csv --out ./data.csv                  # 读取或下载
 artkeep share <id> --days 7                                        # 创建分享链接
 ```
@@ -81,7 +82,7 @@ artkeep share <id> --days 7                                        # 创建分�
 }
 ```
 
-- **8 个工具**：`publish_artifact`、`list_artifacts`、`read_artifact`、`open_artifact`、`share_artifact`、`delete_artifact`、`comment_list`、`comment_create`。
+- **9 个工具**：`publish_artifact`、`list_artifacts`、`read_artifact`、`open_artifact`、`set_artifact_visibility`、`share_artifact`、`delete_artifact`、`comment_list`、`comment_create`。
 - **目录权限边界**：默认仅允许发布 MCP 进程启动目录内的文件。在全局配置（如 Claude Desktop、Cursor、Antigravity）中跨项目使用时，可设置 `env.ARTKEEP_MCP_ROOT` 指定统一的工作根目录（或设置 `env.ARTKEEP_MCP_ALLOW_ANY: "1"` 解除限制）。相对路径按该根目录而非会话当前目录解析，调用 `publish_artifact` 时优先传绝对路径。
 
 ### Agent Skill

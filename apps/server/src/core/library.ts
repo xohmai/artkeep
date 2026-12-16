@@ -11,24 +11,24 @@ import type {
   StorageUsage,
 } from "@artkeep/contract/types";
 import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
-import { apiKeys, artifacts, auditLog, files, projects, users, versions } from "../db/schema.ts";
+import { apiKeys, artifacts, auditLog, files, projects, users } from "../db/schema.ts";
 import type { UserRow } from "../db/schema.ts";
 import type { Executor } from "../db/index.ts";
 import { now, type AppContext } from "./context.ts";
 import { recordAudit } from "./audit.ts";
-import { insertApiKey } from "./auth.ts";
-import { getLimits } from "./settings.ts";
+import { insertApiKey, type Actor } from "./auth.ts";
+import { getSettings } from "./settings.ts";
 import { toApiKey, toUser } from "./serialize.ts";
 import { asObject, bad, optionalDays, optionalString } from "../lib/validate.ts";
 
 const num = (value: unknown): number => Number(value) || 0;
 const sumSize = sql<number>`coalesce(sum(${files.size}), 0)`.mapWith(Number);
 
-/** 每个筛选项对应的操作：追加版本归到发布，撤回归到分享 */
+/** 每个筛选项对应的操作：追加版本归到发布，撤回和可见范围变更归到分享 */
 const CATEGORY_ACTIONS: Record<AuditCategory, AuditAction[]> = {
   publish: ["publish", "append"],
   delete: ["delete"],
-  share: ["share", "unshare"],
+  share: ["share", "unshare", "visibility"],
   member: ["member"],
   key: ["key"],
   settings: ["settings"],
@@ -37,32 +37,54 @@ const CATEGORY_ACTIONS: Record<AuditCategory, AuditAction[]> = {
 
 /* ---------- 库概况 ---------- */
 
-export function getLibraryMeta(ctx: AppContext): LibraryMeta {
+export function getLibraryMeta(ctx: AppContext, actor: Actor, options: { includeAll?: boolean } = {}): LibraryMeta {
   const db = ctx.db;
-  const artifactCount = num(db.select({ n: count() }).from(artifacts).get()?.n);
-  const versionCount = num(db.select({ n: count() }).from(versions).get()?.n);
-  const projectCount = num(db.select({ n: count() }).from(projects).get()?.n);
-  const bytes = num(
-    db.select({ bytes: sql<number>`coalesce(sum(${artifacts.size}), 0)`.mapWith(Number) }).from(artifacts).get()?.bytes,
-  );
+  const includeAll = actor.user.role === "admin" && options.includeAll === true;
+  const access = includeAll ? undefined : or(eq(artifacts.visibility, "team"), eq(artifacts.createdById, actor.user.id));
+  const visible = db
+    .select({
+      projectId: artifacts.projectId,
+      versionCount: artifacts.versionCount,
+      size: artifacts.size,
+      tags: artifacts.tags,
+    })
+    .from(artifacts)
+    .where(access)
+    .all();
+
+  let versionCount = 0;
+  let bytes = 0;
+  const projectIds = new Set<string>();
   const tagCounts = new Map<string, number>();
-  for (const row of db.select({ tags: artifacts.tags }).from(artifacts).all()) {
+  for (const row of visible) {
+    versionCount += row.versionCount;
+    bytes += row.size;
+    if (row.projectId !== null) projectIds.add(row.projectId);
     for (const tag of row.tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
   }
+
+  const visibleProjects =
+    projectIds.size > 0
+      ? db
+          .select({ id: projects.id, name: projects.name })
+          .from(projects)
+          .where(inArray(projects.id, [...projectIds]))
+          .all()
+          .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"))
+      : [];
+
+  const siteSettings = getSettings(db);
   return {
-    limits: getLimits(db),
-    stats: { artifacts: artifactCount, versions: versionCount, projects: projectCount, bytes },
+    limits: siteSettings.limits,
+    defaultVisibility: siteSettings.defaultVisibility,
+    stats: { artifacts: visible.length, versions: versionCount, projects: visibleProjects.length, bytes },
     users: db
       .select()
       .from(users)
       .all()
       .sort((a, b) => a.createdAt - b.createdAt)
       .map(toUser),
-    projects: db
-      .select({ id: projects.id, name: projects.name })
-      .from(projects)
-      .all()
-      .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN")),
+    projects: visibleProjects,
     tags: [...tagCounts.entries()]
       .map(([name, total]) => ({ name, count: total }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),

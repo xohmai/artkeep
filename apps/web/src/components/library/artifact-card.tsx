@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { MessageSquare, Link2 } from "lucide-react";
+import { MessageSquare, Link2, Lock } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import type { ArtifactSummary } from "@/lib/types";
 import { FILE_KINDS } from "@/lib/file-kind";
 import { langOf, tokenizeLines, tokenClass, type TokenType } from "@/lib/highlight";
 import { formatBytes, formatRelativeTime, cn } from "@/lib/utils";
 import { contentUrl } from "@/lib/content";
+import { useCurrentUser } from "@/lib/session";
 import { KindIcon } from "@/components/kind-icon";
 import { Dot, TagChip, UserAvatar, VersionBadge } from "@/components/bits";
 
@@ -230,6 +231,9 @@ function KindTag({ kind, path }: { kind: ArtifactSummary["mainKind"]; path: stri
 }
 
 export function ArtifactCard({ item }: { item: ArtifactSummary }) {
+  const me = useCurrentUser();
+  const isPrivate = item.visibility === "private";
+  const foreignPrivate = isPrivate && Boolean(me && me.id !== item.createdById);
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-lg border border-line bg-card shadow-card transition-[border-color,transform,box-shadow] duration-300 ease-brand hover:-translate-y-0.5 hover:border-copper-line hover:shadow-card-hover">
       <Link
@@ -240,8 +244,22 @@ export function ArtifactCard({ item }: { item: ArtifactSummary }) {
       />
       <div className="relative">
         <Thumb item={item} />
-        <div className="absolute top-2.5 left-2.5">
+        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
           <KindTag kind={item.mainKind} path={item.mainPath} />
+          {isPrivate && (
+            <span
+              title={foreignPrivate ? "其他成员的私密工件，仅创建者和管理员可见" : "仅自己和管理员可见"}
+              className={cn(
+                "inline-flex h-5 items-center gap-1 rounded-[6px] border px-1.5 text-[11px] font-medium backdrop-blur-sm",
+                foreignPrivate
+                  ? "border-copper-line/80 bg-ink-950/85 text-copper-text"
+                  : "border-line/60 bg-ink-950/80 text-fg-2",
+              )}
+            >
+              <Lock className="size-2.5" aria-hidden="true" />
+              {foreignPrivate ? "他人私密" : "仅自己"}
+            </span>
+          )}
         </div>
         <div className="absolute top-2.5 right-2.5">
           <VersionBadge n={item.latestVersion} />

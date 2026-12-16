@@ -16,9 +16,10 @@ artkeep login --server https://artkeep.example.com
 ## CLI Usage
 
 ```bash
-artkeep publish report.pdf --title "Q1 Report" --tag sales
-artkeep publish <id> dist/ --message "Updated charts"    # Append version
-artkeep list --tag sales
+artkeep publish report.pdf --title "Q1 Report" --tag sales        # Private by default; add --team to open to team
+artkeep publish <id> dist/ --message "Updated charts"             # Append version
+artkeep visibility <id> team                                      # Open to team (or set private)
+artkeep list --tag sales                                          # Supports --visibility and admin --all
 artkeep get <id> --path data.csv --out ./data.csv
 artkeep share <id> --days 7
 artkeep open <id>
@@ -41,7 +42,7 @@ Add to your AI agent's MCP configuration:
 }
 ```
 
-- **Tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
+- **Tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `set_artifact_visibility`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
 - **Directory scope**: Reads files directly from disk, restricted to the startup working directory by default. Set `ARTKEEP_MCP_ROOT` to allow a shared workspace root, or `ARTKEEP_MCP_ALLOW_ANY=1` to allow any path. Relative paths resolve against the allowed root (not the agent's session cwd), so prefer passing absolute paths to `publish_artifact`.
 - **Agent skill**: `npx skills add xohmai/artkeep`
 

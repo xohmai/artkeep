@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Eye,
   KeyRound,
   Layers,
   Link2,
@@ -35,6 +36,7 @@ const ACTION_META: Record<AuditAction, { verb: string; icon: LucideIcon; tone: T
   delete: { verb: "删除", icon: Trash2, tone: "danger" },
   share: { verb: "分享", icon: Link2, tone: "info" },
   unshare: { verb: "撤回分享", icon: Link2Off, tone: "info" },
+  visibility: { verb: "可见范围", icon: Eye, tone: "info" },
   login: { verb: "登录", icon: LogIn, tone: "muted" },
   member: { verb: "成员", icon: UserCog, tone: "muted" },
   key: { verb: "API 密钥", icon: KeyRound, tone: "muted" },
@@ -49,7 +51,7 @@ const TONE: Record<Tone, string> = {
 };
 
 /** 这些操作的对象是工件，标题可以点进去 */
-const TARGETS_ARTIFACT = new Set<AuditAction>(["publish", "append", "delete", "share", "unshare"]);
+const TARGETS_ARTIFACT = new Set<AuditAction>(["publish", "append", "delete", "share", "unshare", "visibility"]);
 
 const DAY = 86_400_000;
 

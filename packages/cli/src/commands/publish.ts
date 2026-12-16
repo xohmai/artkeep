@@ -1,10 +1,12 @@
 /* 发布：新建工件，或者给已有的工件追加一个版本。 */
 
 import type { Command } from "commander";
-import { formatBytes } from "@artkeep/contract";
+import { VISIBILITY_LABEL, formatBytes } from "@artkeep/contract";
+import type { Visibility } from "@artkeep/contract/types";
 import { ArtkeepClient } from "../api.ts";
 import { artifactUrl } from "../artifacts.ts";
 import { resolveAuth } from "../config.ts";
+import { CliError } from "../errors.ts";
 import { JSON_FLAG, JSON_HELP, addConnectionOptions, collect, overridesOf, settingsOf, wantsJson } from "../program.ts";
 import { publishPaths } from "../publish.ts";
 import { indent, out, printJson, renderFields } from "../output.ts";
@@ -16,6 +18,8 @@ interface PublishOptions {
   project?: string;
   main?: string;
   message?: string;
+  team?: boolean;
+  private?: boolean;
 }
 
 /** 文件清单里最多列这么多，免得整个目录刷屏 */
@@ -33,15 +37,22 @@ export function addPublishCommand(program: Command): void {
       .option("--project <项目>", "归入哪个项目。不写的话，在 git 仓库里就用仓库所在的目录名")
       .option("--main <文件路径>", "默认打开的文件（版本内的相对路径）。不写由服务端挑")
       .option("--message <说明>", "这个版本的发布说明")
+      .option("--team", "在团队中开放，所有登录成员可见")
+      .option("--private", "仅自己（和管理员）可见")
       .option(JSON_FLAG, JSON_HELP),
   ).action(async (targets: string[], _options: unknown, command: Command) => {
     const options = settingsOf<PublishOptions>(command);
+    if (options.team && options.private) {
+      throw new CliError("--team 和 --private 不能同时使用", "bad_visibility");
+    }
+    const visibility: Visibility | undefined = options.team ? "team" : options.private ? "private" : undefined;
     const auth = resolveAuth(overridesOf(command));
     const { artifact, version, size, appended } = await publishPaths(new ArtkeepClient(auth), targets, {
       title: options.title,
       description: options.description,
       tags: options.tag,
       project: options.project,
+      visibility,
       mainPath: options.main,
       message: options.message,
       source: "cli",
@@ -52,6 +63,7 @@ export function addPublishCommand(program: Command): void {
       printJson({
         id: artifact.id,
         title: artifact.title,
+        visibility: artifact.visibility,
         version: version.number,
         mainPath: version.mainPath,
         fileCount: version.files.length,
@@ -63,7 +75,13 @@ export function addPublishCommand(program: Command): void {
     }
 
     out(appended ? `已经给「${artifact.title}」追加 v${version.number}` : `已经发布「${artifact.title}」`);
-    out(renderFields([["链接", url], ["内容", `v${version.number}，${version.files.length} 个文件，${formatBytes(size)}`]]));
+    out(
+      renderFields([
+        ["链接", url],
+        ["可见", VISIBILITY_LABEL[artifact.visibility]],
+        ["内容", `v${version.number}，${version.files.length} 个文件，${formatBytes(size)}`],
+      ]),
+    );
     if (version.files.length > 1) {
       const shown = version.files.slice(0, LISTING_LIMIT).map((file) => `${file.path}  ${formatBytes(file.size)}`);
       const more = version.files.length > LISTING_LIMIT ? [`……还有 ${version.files.length - LISTING_LIMIT} 个`] : [];

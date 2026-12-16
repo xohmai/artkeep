@@ -12,12 +12,22 @@ interface ChoiceGroupProps<T> {
   /** 选中项用铜琥珀色填充（页面里只有一个主操作时用），默认用中性的抬升样式 */
   tone?: "neutral" | "copper";
   size?: "default" | "sm";
+  disabled?: boolean;
   className?: string;
   "aria-label"?: string;
 }
 
 /** 单选的分段按钮。 */
-export function ChoiceGroup<T>({ options, value, onChange, tone = "neutral", size = "default", className, "aria-label": ariaLabel }: ChoiceGroupProps<T>) {
+export function ChoiceGroup<T>({
+  options,
+  value,
+  onChange,
+  tone = "neutral",
+  size = "default",
+  disabled = false,
+  className,
+  "aria-label": ariaLabel,
+}: ChoiceGroupProps<T>) {
   return (
     <div
       role="radiogroup"
@@ -36,9 +46,10 @@ export function ChoiceGroup<T>({ options, value, onChange, tone = "neutral", siz
             type="button"
             role="radio"
             aria-checked={active}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "truncate rounded-[5px] whitespace-nowrap outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring/60",
+              "truncate rounded-[5px] whitespace-nowrap outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50",
               size === "sm" ? "h-[26px] px-2.5 text-xs" : "h-8 rounded-md px-3 text-[13px]",
               active
                 ? tone === "copper"

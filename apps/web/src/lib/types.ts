@@ -15,6 +15,8 @@ export interface CreateArtifactInput {
   tags: string[];
   /** 项目名；空字符串表示不归入项目 */
   projectName: string;
+  /** 可见范围；不传则按站点默认设置 */
+  visibility?: import("@artkeep/contract/types").Visibility;
   mainPath: string;
   files: UploadFileInput[];
 }

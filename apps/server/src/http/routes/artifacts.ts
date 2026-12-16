@@ -2,8 +2,8 @@
 
 import { Hono } from "hono";
 import type { Context } from "hono";
-import { ApiError } from "@artkeep/contract";
-import type { FileKind, ListParams, TimeRange } from "@artkeep/contract/types";
+import { ApiError, VISIBILITIES } from "@artkeep/contract";
+import type { FileKind, ListParams, TimeRange, Visibility } from "@artkeep/contract/types";
 import {
   addComment,
   appendVersion,
@@ -15,12 +15,13 @@ import {
   parsePublishMeta,
   publish,
   requireFile,
+  updateArtifactVisibility,
 } from "../../core/artifacts.ts";
 import { createMemberPreviewToken } from "../../core/preview.ts";
 import { createShare, revokeShare } from "../../core/shares.ts";
 import { getLimits } from "../../core/settings.ts";
 import { getLibraryMeta } from "../../core/library.ts";
-import { requireActor, requireScope } from "../../core/policy.ts";
+import { requireActor } from "../../core/policy.ts";
 import { assertSameOrigin, readJsonBody } from "../request.ts";
 import type { AppEnv } from "../request.ts";
 import { fileResponse } from "../content.ts";
@@ -36,12 +37,16 @@ function parseListParams(c: Context<AppEnv>): ListParams {
   const limit = Number(one("limit"));
   const range = one("range") as TimeRange | undefined;
   const sort = one("sort") as NonNullable<ListParams["sort"]> | undefined;
+  const visibility = one("visibility") as Visibility | undefined;
+  const includeAll = one("includeAll") === "1" || one("includeAll") === "true";
   const kinds = one("kinds")?.split(",").map((kind) => kind.trim()).filter(Boolean) as FileKind[] | undefined;
   return {
     q: one("q")?.trim() || undefined,
     projectId: one("projectId") || undefined,
     creatorId: one("creatorId") || undefined,
     kinds,
+    visibility: visibility && (VISIBILITIES as readonly string[]).includes(visibility) ? visibility : undefined,
+    includeAll: includeAll || undefined,
     range: range && RANGES.includes(range) ? range : undefined,
     sort: sort && SORTS.includes(sort) ? sort : undefined,
     offset: Number.isSafeInteger(offset) && offset >= 0 ? offset : undefined,
@@ -82,23 +87,31 @@ export function artifactRoutes(): Hono<AppEnv> {
 
   api.get("/meta", (c) => {
     const ctx = c.get("ctx");
-    requireScope(c.get("actor"), "read");
-    return c.json(getLibraryMeta(ctx));
+    const actor = requireActor(c.get("actor"), "read");
+    const includeAll = c.req.query("includeAll") === "1" || c.req.query("includeAll") === "true";
+    return c.json(getLibraryMeta(ctx, actor, { includeAll }));
   });
 
   api.get("/artifacts", (c) => {
     const ctx = c.get("ctx");
-    requireScope(c.get("actor"), "read");
-    return c.json(listArtifacts(ctx, parseListParams(c)));
+    const actor = requireActor(c.get("actor"), "read");
+    return c.json(listArtifacts(ctx, actor, parseListParams(c)));
   });
 
   api.get("/artifacts/:id", (c) => {
     const ctx = c.get("ctx");
-    requireScope(c.get("actor"), "read");
-    return c.json(getArtifactDetail(ctx, c.req.param("id")));
+    const actor = requireActor(c.get("actor"), "read");
+    return c.json(getArtifactDetail(ctx, actor, c.req.param("id")));
   });
 
   api.post("/artifacts", (c) => handlePublish(c));
+
+  api.patch("/artifacts/:id", async (c) => {
+    const ctx = c.get("ctx");
+    const actor = requireActor(c.get("actor"), "publish");
+    guardWrite(c);
+    return c.json(updateArtifactVisibility(ctx, actor, c.req.param("id"), await readJsonBody(c)));
+  });
 
   api.post("/artifacts/:id/versions", (c) => handlePublish(c, c.req.param("id")));
 
@@ -159,8 +172,8 @@ export function artifactRoutes(): Hono<AppEnv> {
 
   api.get("/files/:fileId/content", (c) => {
     const ctx = c.get("ctx");
-    requireScope(c.get("actor"), "read");
-    const { file } = requireFile(ctx, c.req.param("fileId"));
+    const actor = requireActor(c.get("actor"), "read");
+    const { file } = requireFile(ctx, actor, c.req.param("fileId"));
     return fileResponse(ctx, file, { download: c.req.query("download") === "1" }, c.req.raw);
   });
 

@@ -1,9 +1,10 @@
 /* 权限：谁能做什么。角色只有管理员和成员两种，规则直接写成函数，不引策略引擎。
 
-   成员      发布、查阅、评论、分享任何工件；只能删除自己创建的工件和自己的评论
-   管理员    成员的全部权限，另外能删除任何工件和评论、管理成员、密钥和设置
+   成员      新建工件，查看/评论/追加版本/分享自己的工件和团队开放的工件；
+             只能删除或调整自己创建的工件的可见范围，只能删除自己的评论
+   管理员    成员的全部权限，另外能查看、管理、删除任何工件和评论，以及管理成员、密钥和设置
    API 密钥  以所有者的身份操作，另外受权限范围限制：
-               publish 发布、追加版本、分享、删除（删除照样只能删所有者自己的）
+               publish 发布、追加版本、调整可见范围、分享、删除（同样受所有者与可见范围限制）
                read    列出、读取、取文件内容、读评论
                comment 以 agent 的身份写评论 */
 
@@ -42,9 +43,25 @@ export function requireScope(actor: Actor | null | undefined, scope: ApiKeyScope
   return requireActor(actor, scope).user;
 }
 
+/** 能否查看/协作这个工件：团队开放的工件所有人可看；仅自己可见的只有创建者和管理员可看 */
+export function canViewArtifact(actor: Actor, artifact: Pick<ArtifactRow, "createdById" | "visibility">): boolean {
+  return artifact.visibility === "team" || actor.user.role === "admin" || artifact.createdById === actor.user.id;
+}
+
+export function assertCanViewArtifact(actor: Actor, artifact: Pick<ArtifactRow, "createdById" | "visibility">): void {
+  if (!canViewArtifact(actor, artifact)) {
+    throw new ApiError(403, "这个工件仅创建者可见", "forbidden");
+  }
+}
+
+/** 只有创建者和管理员能管理工件（删除、调整可见范围） */
+export function canManageArtifact(actor: Actor, artifact: Pick<ArtifactRow, "createdById">): boolean {
+  return actor.user.role === "admin" || artifact.createdById === actor.user.id;
+}
+
 /** 只有创建者和管理员能删除工件 */
 export function canDeleteArtifact(actor: Actor, artifact: Pick<ArtifactRow, "createdById">): boolean {
-  return actor.user.role === "admin" || artifact.createdById === actor.user.id;
+  return canManageArtifact(actor, artifact);
 }
 
 /** 只有作者和管理员能删除评论 */

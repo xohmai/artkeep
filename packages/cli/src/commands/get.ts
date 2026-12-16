@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
 import { InvalidArgumentError } from "commander";
-import { formatBytes } from "@artkeep/contract";
+import { VISIBILITY_LABEL, formatBytes } from "@artkeep/contract";
 import type { ArtifactDetail, ArtifactFile, ArtifactVersion } from "@artkeep/contract/types";
 import { ArtkeepClient } from "../api.ts";
 import { artifactUrl, contentOf, isPrintable, locateFile, pickVersion } from "../artifacts.ts";
@@ -126,6 +126,7 @@ export function addGetCommand(program: Command): void {
         description: artifact.description,
         tags: artifact.tags,
         project: detail.projectName,
+        visibility: artifact.visibility,
         creator: authorName(detail, artifact.createdById),
         createdAt: artifact.createdAt,
         updatedAt: artifact.updatedAt,
@@ -144,6 +145,7 @@ export function addGetCommand(program: Command): void {
           ["描述", artifact.description || "—"],
           ["标签", artifact.tags.length > 0 ? artifact.tags.map((tag) => `#${tag}`).join("  ") : "—"],
           ["项目", detail.projectName ?? "未归入项目"],
+          ["可见", VISIBILITY_LABEL[artifact.visibility]],
           ["创建者", authorName(detail, artifact.createdById)],
           ["链接", url],
           ["评论", detail.comments.length > 0 ? `${detail.comments.length} 条` : "还没有"],

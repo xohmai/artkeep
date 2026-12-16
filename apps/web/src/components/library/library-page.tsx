@@ -6,19 +6,22 @@ import {
   CalendarClock,
   CircleAlert,
   CloudUpload,
+  Eye,
   FolderOpen,
   LayoutGrid,
   List,
   SearchX,
+  Shield,
   Table2,
   Terminal,
   User,
 } from "lucide-react";
-import { activeFilterCount, RANGE_LABEL, SORT_LABEL, type LibrarySearch } from "@/lib/library-search";
+import { activeFilterCount, RANGE_LABEL, SORT_LABEL, VISIBILITY_LABEL, type LibrarySearch } from "@/lib/library-search";
 import { LINKS } from "@/lib/links";
-import type { TimeRange, SortField } from "@/lib/types";
+import type { TimeRange, SortField, Visibility } from "@/lib/types";
 import { FILE_KINDS } from "@/lib/file-kind";
 import { PAGE_SIZE, useLibrary, useLibraryMeta } from "@/api/queries";
+import { useCurrentUser } from "@/lib/session";
 import { FilterBar, FilterMenu } from "@/components/filter-menu";
 import { EmptyState } from "@/components/empty-state";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -89,8 +92,11 @@ function LoadSentinel({ hasNext, isFetching, load }: { hasNext: boolean; isFetch
 }
 
 export function LibraryPage({ search, onChange }: LibraryPageProps) {
-  const meta = useLibraryMeta();
-  const query = useLibrary(search);
+  const me = useCurrentUser();
+  const isAdmin = me?.role === "admin";
+  const includeAll = isAdmin && Boolean(search.all);
+  const meta = useLibraryMeta(includeAll);
+  const query = useLibrary(isAdmin ? search : { ...search, all: undefined });
   useDocumentTitle("工件库");
   const pages = query.data?.pages;
   const items = useMemo(() => pages?.flatMap((page) => page.items) ?? [], [pages]);
@@ -115,11 +121,12 @@ export function LibraryPage({ search, onChange }: LibraryPageProps) {
     label: FILE_KINDS[kind.kind].label,
     count: kind.count,
   }));
+  const visibilityOptions = (Object.keys(VISIBILITY_LABEL) as Visibility[]).map((value) => ({ value, label: VISIBILITY_LABEL[value] }));
   const rangeOptions = (Object.keys(RANGE_LABEL) as TimeRange[]).map((value) => ({ value, label: RANGE_LABEL[value] }));
   const sortOptions = (Object.keys(SORT_LABEL) as SortField[]).map((value) => ({ value, label: SORT_LABEL[value] }));
 
   const stats = meta.data?.stats;
-  const clearAll = () => onChange({ q: undefined, project: undefined, creator: undefined, kinds: undefined, range: undefined });
+  const clearAll = () => onChange({ q: undefined, project: undefined, creator: undefined, kinds: undefined, visibility: undefined, range: undefined });
 
   return (
     <main className="mx-auto w-full max-w-[1480px] px-4 pb-20 lg:px-6">
@@ -134,6 +141,7 @@ export function LibraryPage({ search, onChange }: LibraryPageProps) {
             ) : stats ? (
               <>
                 共 <span className="font-medium text-fg-2">{stats.artifacts}</span> 个工件 · {stats.versions} 个版本 · {stats.projects} 个项目
+                {includeAll && <span className="ml-2 text-copper-text">（含其他成员的私密工件）</span>}
               </>
             ) : (
               "正在清点…"
@@ -145,7 +153,7 @@ export function LibraryPage({ search, onChange }: LibraryPageProps) {
 
       {/* 筛选栏：吸在顶栏下面 */}
       <div className="sticky top-14 z-30 -mx-4 mb-6 border-y border-line bg-ink-900/92 px-4 py-2.5 backdrop-blur-xl lg:-mx-6 lg:px-6">
-        <FilterBar onClear={filterCount > 0 ? () => onChange({ project: undefined, creator: undefined, kinds: undefined, range: undefined }) : undefined}>
+        <FilterBar onClear={filterCount > 0 ? () => onChange({ project: undefined, creator: undefined, kinds: undefined, visibility: undefined, range: undefined }) : undefined}>
           {search.q && (
             <span className="inline-flex h-8 max-w-[15rem] items-center gap-1.5 rounded-full border border-copper-line bg-copper-wash pr-1.5 pl-3 text-[13px] text-copper-text-bright">
               <span className="truncate">“{search.q}”</span>
@@ -182,12 +190,36 @@ export function LibraryPage({ search, onChange }: LibraryPageProps) {
             multiple
           />
           <FilterMenu
+            label="可见范围"
+            icon={Eye}
+            options={visibilityOptions}
+            value={search.visibility}
+            onChange={(value) => onChange({ visibility: (typeof value === "string" ? value : undefined) as Visibility | undefined })}
+          />
+          <FilterMenu
             label="时间"
             icon={CalendarClock}
             options={rangeOptions}
             value={search.range}
             onChange={(value) => onChange({ range: (typeof value === "string" ? value : undefined) as TimeRange | undefined })}
           />
+          {isAdmin && (
+            <button
+              type="button"
+              aria-pressed={includeAll}
+              onClick={() => onChange({ all: includeAll ? undefined : true })}
+              title="默认只显示自己的和团队开放的工件；开启后可查看所有成员的私密工件"
+              className={cn(
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-ring/60",
+                includeAll
+                  ? "border-copper-line bg-copper-wash text-copper-text-bright"
+                  : "border-line bg-ink-950/35 text-fg-3 hover:border-line-3 hover:text-fg-2",
+              )}
+            >
+              <Shield className="size-3.5" aria-hidden="true" />
+              含他人私密
+            </button>
+          )}
           <FilterMenu
             label="排序"
             icon={ArrowUpDown}

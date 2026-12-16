@@ -8,7 +8,7 @@ import { artifacts, files, shares, versions } from "../db/schema.ts";
 import type { ArtifactRow, FileRow, VersionRow } from "../db/schema.ts";
 import type { Actor } from "./auth.ts";
 import { now, type AppContext } from "./context.ts";
-import { requireScope } from "./policy.ts";
+import { assertCanViewArtifact, requireActor } from "./policy.ts";
 import { openShare, type ShareAccess } from "./shares.ts";
 import { sign, verifySignature } from "../lib/crypto.ts";
 
@@ -33,15 +33,16 @@ function issueToken(ctx: AppContext, artifactId: string, versionNumber: number, 
   return { token: `${payload}.${sig}`, expiresAt };
 }
 
-/** 成员预览指定版本：校验读权限和版本存在 */
+/** 成员预览指定版本：校验读权限、工件可见范围和版本存在 */
 export function createMemberPreviewToken(ctx: AppContext, actor: Actor | null, artifactId: string, versionNumber: number): PreviewToken {
-  requireScope(actor, "read");
+  const checked = requireActor(actor, "read");
   if (!Number.isInteger(versionNumber) || versionNumber < 1) {
     throw new ApiError(400, "版本号不合法", "bad_version");
   }
   const id = artifactId.trim().toLowerCase();
   const artifact = ctx.db.select().from(artifacts).where(eq(artifacts.id, id)).get();
   if (!artifact) throw new ApiError(404, "工件不存在或已被删除", "not_found");
+  assertCanViewArtifact(checked, artifact);
   const version = ctx.db
     .select()
     .from(versions)

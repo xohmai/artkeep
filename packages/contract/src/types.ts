@@ -38,6 +38,9 @@ export type FileKind =
   | "video"
   | "other";
 
+/** 工件可见范围：仅自己可见，或在团队中对所有成员开放 */
+export type Visibility = "private" | "team";
+
 /** 发布入口：CLI、MCP 还是网页。 */
 export type PublishSource = "cli" | "mcp" | "web";
 
@@ -74,6 +77,7 @@ export interface Artifact {
   description: string;
   tags: string[];
   projectId: string | null;
+  visibility: Visibility;
   createdById: string;
   createdAt: number;
   updatedAt: number;
@@ -132,6 +136,7 @@ export interface ArtifactSummary {
   tags: string[];
   projectId: string | null;
   projectName: string | null;
+  visibility: Visibility;
   createdById: string;
   creatorName: string;
   createdAt: number;
@@ -168,6 +173,9 @@ export interface ListParams {
   projectId?: string | "none";
   creatorId?: string;
   kinds?: FileKind[];
+  visibility?: Visibility;
+  /** 仅管理员有效：是否包含其他成员的私密工件 */
+  includeAll?: boolean;
   range?: TimeRange;
   sort?: SortField;
   offset?: number;
@@ -196,6 +204,7 @@ export interface LibraryStats {
 
 export interface LibraryMeta {
   limits: Limits;
+  defaultVisibility: Visibility;
   stats: LibraryStats;
   users: User[];
   projects: { id: string; name: string }[];
@@ -227,6 +236,8 @@ export interface ApiKey {
 export interface SiteSettings {
   /** 开启后登录页出现自助注册 */
   publicSignup: boolean;
+  /** 新建工件时的默认可见范围 */
+  defaultVisibility: Visibility;
   limits: Limits;
 }
 
@@ -246,13 +257,14 @@ export type AuditAction =
   | "delete"
   | "share"
   | "unshare"
+  | "visibility"
   | "login"
   | "member"
   | "key"
   | "settings";
 
-/** 记录页上的筛选项：追加版本归到发布，撤回归到分享 */
-export type AuditCategory = Exclude<AuditAction, "append" | "unshare">;
+/** 记录页上的筛选项：追加版本归到发布，撤回和可见范围变更归到分享 */
+export type AuditCategory = Exclude<AuditAction, "append" | "unshare" | "visibility">;
 
 export interface AuditEntry {
   id: string;

@@ -114,7 +114,7 @@ describe("工件", () => {
     assert.equal(viaWeb.json().versions[0].source, "web");
 
     const audit = await admin.get("/api/admin/audit?category=publish");
-    assert.ok(audit.json().items.some((entry: { detail: string }) => entry.detail === "首次发布 v1 · 3 个文件 · MCP"));
+    assert.ok(audit.json().items.some((entry: { detail: string }) => entry.detail === "首次发布 v1 · 仅自己可见 · 3 个文件 · MCP"));
     assert.ok(audit.json().items.some((entry: { detail: string }) => entry.detail.endsWith("· CLI")));
     assert.ok(audit.json().items.some((entry: { detail: string }) => entry.detail.endsWith("· 网页上传")));
   });
@@ -122,7 +122,7 @@ describe("工件", () => {
   /* ---------- 追加版本 ---------- */
 
   it("追加版本：带基线时线上版本必须对得上", async () => {
-    const first = (await publish(admin, { meta: META, files: { "README.md": "v1\n" } })).json();
+    const first = (await publish(admin, { meta: { ...META, visibility: "team" }, files: { "README.md": "v1\n" } })).json();
 
     const stale = await publish(member, { meta: { message: "落后了", baseline: 5 }, files: { "README.md": "x\n" } }, first.id);
     assert.equal(stale.status, 409);
@@ -300,15 +300,15 @@ describe("工件", () => {
 
   it("列表：搜索、时间范围、筛选、排序、分页和筛选项", async () => {
     // 每个工件相差一小时
-    const a = (await publish(admin, { meta: { title: "十一月周报", tags: ["周报"], projectName: "周报" }, files: { "r.md": "x" } })).json();
+    const a = (await publish(admin, { meta: { title: "十一月周报", tags: ["周报"], projectName: "周报", visibility: "team" }, files: { "r.md": "x" } })).json();
     server.clock.advance(HOUR);
-    const b = (await publish(member, { meta: { title: "部署手册", tags: ["运维"], description: "内网部署步骤" }, files: { "r.md": "x" } })).json();
+    const b = (await publish(member, { meta: { title: "部署手册", tags: ["运维"], description: "内网部署步骤", visibility: "team" }, files: { "r.md": "x" } })).json();
     server.clock.advance(HOUR);
-    const c = (await publish(admin, { meta: { title: "竞品分析", tags: ["周报", "竞品"], projectName: "调研" }, files: { "data.csv": "x" } })).json();
+    const c = (await publish(admin, { meta: { title: "竞品分析", tags: ["周报", "竞品"], projectName: "调研", visibility: "team" }, files: { "data.csv": "x" } })).json();
     server.clock.advance(HOUR);
-    const d = (await publish(member, { meta: { title: "API 文档", projectName: "调研" }, files: { "index.md": "x", "openapi.json": "{}" } })).json();
+    const d = (await publish(member, { meta: { title: "API 文档", projectName: "调研", visibility: "team" }, files: { "index.md": "x", "openapi.json": "{}" } })).json();
     server.clock.advance(3 * DAY);
-    const e = (await publish(admin, { meta: { title: "最新纪要", projectName: "周报" }, files: { "r.md": "x" } })).json();
+    const e = (await publish(admin, { meta: { title: "最新纪要", projectName: "周报", visibility: "team" }, files: { "r.md": "x" } })).json();
 
     const list = async (query: string) => (await admin.get(`/api/artifacts${query}`)).json();
     const titles = (result: Record<string, any>) => (result.items as { title: string }[]).map((item) => item.title);
@@ -396,7 +396,7 @@ describe("工件", () => {
   /* ---------- 详情与评论 ---------- */
 
   it("详情带上作者、项目、评论和分享；评论按版本挂在工件上", async () => {
-    const artifact = (await publish(admin, { meta: META, files: FILES })).json();
+    const artifact = (await publish(admin, { meta: { ...META, visibility: "team" }, files: FILES })).json();
     const byMember = await member.post(`/api/artifacts/${artifact.id}/comments`, { json: { versionNumber: 1, body: " 排版不错 " } });
     assert.equal(byMember.status, 200, byMember.text);
     assert.equal(byMember.json().body, "排版不错");
@@ -432,7 +432,7 @@ describe("工件", () => {
   });
 
   it("评论的校验和删除权限", async () => {
-    const artifact = (await publish(admin, { meta: META, files: FILES })).json();
+    const artifact = (await publish(admin, { meta: { ...META, visibility: "team" }, files: FILES })).json();
     const path = `/api/artifacts/${artifact.id}/comments`;
     const cases: [Record<string, unknown>, string][] = [
       [{ versionNumber: 1, body: "   " }, "empty"],
@@ -568,7 +568,7 @@ describe("工件", () => {
   });
 
   it("取内容要登录，密钥要有读取权限", async () => {
-    const artifact = (await publish(admin, { meta: META, files: { "a.md": "x" } })).json();
+    const artifact = (await publish(admin, { meta: { ...META, visibility: "team" }, files: { "a.md": "x" } })).json();
     const fileId = artifact.versions[0].files[0].id;
     assert.equal((await new TestClient(server.app).get(`/api/files/${fileId}/content`)).status, 401);
 
@@ -578,5 +578,89 @@ describe("工件", () => {
     assert.equal((await reader.get(`/api/files/${fileId}/content`)).text, "x");
 
     assert.equal((await admin.get("/api/files/f-nope/content")).status, 404);
+  });
+
+  /* ---------- 可见范围与权限隔离 ---------- */
+
+  it("私密工件默认仅创建者和管理员可见，不泄露到其他成员的列表、库概况、预览和文件内容", async () => {
+    const other = await addMember(server, admin, "wangwu");
+    const priv = (
+      await publish(member, {
+        meta: { title: "个人草稿", projectName: "私密项目", tags: ["草稿"] },
+        files: { "index.html": "<h1>secret</h1>", "notes.md": "confidential" },
+      })
+    ).json();
+    assert.equal(priv.visibility, "private");
+    const fileId = priv.versions[0].files[0].id;
+
+    // 创建者本人能正常看到、读取和列出
+    assert.equal((await member.get("/api/artifacts")).json().total, 1);
+    assert.equal((await member.get(`/api/artifacts/${priv.id}`)).status, 200);
+    assert.equal((await member.get(`/api/files/${fileId}/content`)).status, 200);
+    assert.equal((await member.get(`/api/artifacts/${priv.id}/versions/1/preview-token`)).status, 200);
+
+    // 其他普通成员完全隔离：列表和库概况里不出现，项目名和标签也不泄露
+    const otherList = (await other.get("/api/artifacts")).json();
+    assert.equal(otherList.total, 0);
+    assert.equal(otherList.facets.projects.length, 0);
+    // 非管理员带 includeAll=1 也不起作用
+    assert.equal((await other.get("/api/artifacts?includeAll=1")).json().total, 0);
+    const otherMeta = (await other.get("/api/meta")).json();
+    assert.deepEqual(otherMeta.stats, { artifacts: 0, versions: 0, projects: 0, bytes: 0 });
+    assert.deepEqual(otherMeta.projects, []);
+    assert.deepEqual(otherMeta.tags, []);
+
+    // 其他成员直接访问详情、文件内容、预览凭证、评论、追加版本、分享、修改可见范围均被 403 拒绝
+    assert.equal((await other.get(`/api/artifacts/${priv.id}`)).status, 403);
+    assert.equal((await other.get(`/api/files/${fileId}/content`)).status, 403);
+    assert.equal((await other.get(`/api/artifacts/${priv.id}/versions/1/preview-token`)).status, 403);
+    assert.equal((await other.get(`/api/artifacts/${priv.id}/comments`)).status, 403);
+    assert.equal((await other.post(`/api/artifacts/${priv.id}/comments`, { json: { versionNumber: 1, body: "hi" } })).status, 403);
+    assert.equal((await publish(other, { meta: { message: "v2" }, files: { "notes.md": "hack" } }, priv.id)).status, 403);
+    assert.equal((await other.post(`/api/artifacts/${priv.id}/shares`, { json: { expiresDays: 7, allowDownload: true } })).status, 403);
+    assert.equal((await other.patch(`/api/artifacts/${priv.id}`, { json: { visibility: "team" } })).status, 403);
+
+    // 管理员默认列表不混入他人的私密工件，带上 includeAll=1 时可见全部；直接访问详情/文件/管理则始终允许
+    assert.equal((await admin.get("/api/artifacts")).json().total, 0);
+    assert.equal((await admin.get("/api/meta")).json().stats.artifacts, 0);
+    assert.equal((await admin.get("/api/artifacts?includeAll=1")).json().total, 1);
+    assert.equal((await admin.get("/api/meta?includeAll=1")).json().stats.artifacts, 1);
+    assert.equal((await admin.get(`/api/artifacts/${priv.id}`)).status, 200);
+    assert.equal((await admin.get(`/api/files/${fileId}/content`)).status, 200);
+    assert.equal((await admin.get(`/api/artifacts/${priv.id}/versions/1/preview-token`)).status, 200);
+
+    // 创建者在团队中开放后，其他成员立刻可见、可协作，但仍不能修改可见范围或删除
+    const opened = await member.patch(`/api/artifacts/${priv.id}`, { json: { visibility: "team" } });
+    assert.equal(opened.status, 200, opened.text);
+    assert.equal(opened.json().visibility, "team");
+
+    assert.equal((await other.get("/api/artifacts")).json().total, 1);
+    assert.equal((await other.get("/api/artifacts?visibility=team")).json().total, 1);
+    assert.equal((await other.get("/api/artifacts?visibility=private")).json().total, 0);
+    assert.equal((await other.get("/api/meta")).json().projects[0].name, "私密项目");
+    assert.equal((await other.get(`/api/artifacts/${priv.id}`)).status, 200);
+    assert.equal((await other.get(`/api/files/${fileId}/content`)).status, 200);
+    assert.equal((await other.post(`/api/artifacts/${priv.id}/comments`, { json: { versionNumber: 1, body: "看到了" } })).status, 200);
+    assert.equal((await other.patch(`/api/artifacts/${priv.id}`, { json: { visibility: "private" } })).status, 403);
+    assert.equal((await other.delete(`/api/artifacts/${priv.id}`)).status, 403);
+
+    // 管理员也可以把团队工件改回仅自己可见，并记入操作记录
+    const closed = await admin.patch(`/api/artifacts/${priv.id}`, { json: { visibility: "private" } });
+    assert.equal(closed.status, 200);
+    assert.equal(closed.json().visibility, "private");
+    assert.equal((await other.get(`/api/artifacts/${priv.id}`)).status, 403);
+
+    const audit = (await admin.get("/api/admin/audit?category=share")).json();
+    assert.deepEqual(
+      audit.items.map((entry: { action: string; detail: string }) => [entry.action, entry.detail]),
+      [
+        ["visibility", "改为仅自己可见"],
+        ["visibility", "在团队中开放了工件"],
+      ],
+    );
+
+    // 非法的可见范围值被 400 拒绝
+    assert.equal((await member.patch(`/api/artifacts/${priv.id}`, { json: { visibility: "public" } })).status, 400);
+    assert.equal((await publish(member, { meta: { title: "坏值", visibility: "public" }, files: { "a.md": "x" } })).status, 400);
   });
 });

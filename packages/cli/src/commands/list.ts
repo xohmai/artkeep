@@ -2,8 +2,8 @@
 
 import type { Command } from "commander";
 import { InvalidArgumentError } from "commander";
-import { KIND_EXTS, formatBytes } from "@artkeep/contract";
-import type { ArtifactSummary, TimeRange } from "@artkeep/contract/types";
+import { KIND_EXTS, VISIBILITIES, formatBytes } from "@artkeep/contract";
+import type { ArtifactSummary, TimeRange, Visibility } from "@artkeep/contract/types";
 import { ArtkeepClient } from "../api.ts";
 import { listArtifacts, resolveProjectId } from "../artifacts.ts";
 import { resolveAuth } from "../config.ts";
@@ -26,6 +26,8 @@ interface ListOptions {
   tag?: string[];
   project?: string;
   kind?: string[];
+  visibility?: Visibility;
+  all?: boolean;
   range: (typeof RANGES)[number];
   sort: (typeof SORTS)[number];
   /** commander 已经把它们转成数字了 */
@@ -42,6 +44,8 @@ export function addListCommand(program: Command): void {
       .option("--tag <标签>", "只看带这个标签的工件，可以重复", collect, [])
       .option("--project <项目>", "只看某个项目（项目名或 ID）。写 none 只看没归入项目的")
       .option("--kind <类型>", `只看主文件是某种类型的工件，可以重复：${Object.keys(KIND_EXTS).join("、")}`, collect, [])
+      .option("--visibility <范围>", "按可见范围筛选：private（仅自己可见）、team（团队可见）")
+      .option("--all", "管理员查看全部成员的工件（包含其他成员的私密工件）")
       .option("--range <范围>", "只看最近更新的：day、week、month、all", "all")
       .option("--sort <排序>", "按什么排：updated（更新时间）、created（创建时间）、title（标题）", "updated")
       .option("--limit <数量>", "最多列出多少个，最多 100", whole, 30)
@@ -49,6 +53,9 @@ export function addListCommand(program: Command): void {
       .option(JSON_FLAG, JSON_HELP),
   ).action(async (_options: unknown, command: Command) => {
     const options = settingsOf<ListOptions>(command);
+    if (options.visibility && !(VISIBILITIES as readonly string[]).includes(options.visibility)) {
+      throw new InvalidArgumentError(`--visibility 只能是 ${VISIBILITIES.join("、")}`);
+    }
     if (!RANGES.includes(options.range)) {
       throw new InvalidArgumentError(`--range 只能是 ${RANGES.join("、")}`);
     }
@@ -71,6 +78,8 @@ export function addListCommand(program: Command): void {
         q: options.q,
         projectId,
         kinds: options.kind,
+        visibility: options.visibility,
+        includeAll: options.all || undefined,
         range: options.range as TimeRange,
         sort: options.sort,
         limit,
@@ -101,6 +110,7 @@ export function addListCommand(program: Command): void {
         [
           { title: "ID" },
           { title: "标题" },
+          { title: "可见" },
           { title: "版本", align: "right" },
           { title: "文件", align: "right" },
           { title: "大小", align: "right" },
@@ -111,6 +121,7 @@ export function addListCommand(program: Command): void {
         result.items.map((item: ArtifactSummary) => [
           item.id,
           clip(item.title, 36),
+          item.visibility === "team" ? "团队" : "私密",
           `v${item.latestVersion}`,
           String(item.fileCount),
           formatBytes(item.size),

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Ghost } from "lucide-react";
+import { Ghost, Lock } from "lucide-react";
 import { ApiError } from "@/api";
 import { useArtifact } from "@/api/queries";
 import { PublishPage } from "@/components/publish/publish-page";
@@ -21,12 +21,19 @@ function PublishRoute() {
 
   if (artifact && query.isPending) return null;
   if (artifact && (!target || query.isError)) {
+    const forbidden = query.error instanceof ApiError && query.error.status === 403;
     return (
       <div className="grid flex-1 place-items-center px-6 py-16">
         <EmptyState
-          icon={Ghost}
-          title="要追加版本的工件不存在"
-          description={query.error instanceof ApiError ? query.error.message : "它可能已经被删除。"}
+          icon={forbidden ? Lock : Ghost}
+          title={forbidden ? "你没有权限访问这个工件" : "要追加版本的工件不存在"}
+          description={
+            forbidden
+              ? "这个工件目前仅创建者可见，无法给它追加版本。"
+              : query.error instanceof ApiError
+                ? query.error.message
+                : "它可能已经被删除。"
+          }
           actions={
             <a href="/" className={buttonVariants({ variant: "outline" })}>
               回到工件库

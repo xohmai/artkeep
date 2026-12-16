@@ -168,7 +168,7 @@ export const httpApi: ApiClient = {
 
   /* ---------- 工件 ---------- */
 
-  getMeta: () => get("/meta"),
+  getMeta: (includeAll) => get(`/meta${query({ includeAll: includeAll ? 1 : undefined })}`),
 
   listArtifacts: (params: ListParams) =>
     get(
@@ -177,6 +177,8 @@ export const httpApi: ApiClient = {
         projectId: params.projectId,
         creatorId: params.creatorId,
         kinds: params.kinds?.length ? params.kinds.join(",") : undefined,
+        visibility: params.visibility,
+        includeAll: params.includeAll ? 1 : undefined,
         range: params.range,
         sort: params.sort,
         offset: params.offset,
@@ -189,7 +191,14 @@ export const httpApi: ApiClient = {
   createArtifact: (input: CreateArtifactInput, onProgress, signal) =>
     publish(
       "/artifacts",
-      { title: input.title, description: input.description, tags: input.tags, projectName: input.projectName, mainPath: input.mainPath },
+      {
+        title: input.title,
+        description: input.description,
+        tags: input.tags,
+        projectName: input.projectName,
+        visibility: input.visibility,
+        mainPath: input.mainPath,
+      },
       input.files,
       onProgress,
       signal,
@@ -203,6 +212,8 @@ export const httpApi: ApiClient = {
       onProgress,
       signal,
     ),
+
+  updateArtifactVisibility: (artifactId, visibility) => send(`/artifacts/${segment(artifactId)}`, "PATCH", { visibility }),
 
   deleteArtifact: async (artifactId) => {
     await del(`/artifacts/${segment(artifactId)}`);

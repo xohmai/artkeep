@@ -14,9 +14,9 @@ export const AUDIT_CATEGORY_LABEL: Record<AuditCategory, string> = {
   login: "登录",
 };
 
-/** 追加版本归到发布，撤回归到分享 */
+/** 追加版本归到发布，撤回和可见范围变更归到分享 */
 export function categoryOf(action: AuditAction): AuditCategory {
   if (action === "append") return "publish";
-  if (action === "unshare") return "share";
+  if (action === "unshare" || action === "visibility") return "share";
   return action;
 }

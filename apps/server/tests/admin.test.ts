@@ -280,6 +280,7 @@ describe("管理后台", () => {
     const initial = await admin.get("/api/admin/settings");
     assert.deepEqual(initial.json(), {
       publicSignup: false,
+      defaultVisibility: "private",
       limits: { maxFileSize: 100 * 1024 * 1024, maxVersionSize: 1024 ** 3, maxFilesPerVersion: 500 },
     });
     assert.equal((await member.get("/api/admin/settings")).status, 403);
@@ -306,6 +307,7 @@ describe("管理后台", () => {
       [{ limits: { maxFileSize: 2, maxVersionSize: 1 } }, "bad_limits"],
       [{ limits: "big" }, "bad_request"],
       [{ publicSignup: "yes" }, "bad_request"],
+      [{ defaultVisibility: "public" }, "bad_request"],
     ];
     for (const [body, code] of cases) {
       const response = await admin.patch("/api/admin/settings", { json: body });
@@ -323,10 +325,28 @@ describe("管理后台", () => {
     const newcomer = await new TestClient(server.app).post("/api/auth/signup", { json: { name: "新人", handle: "newcomer", password: PASSWORD } });
     assert.equal(newcomer.status, 403);
 
+    // 切换默认可见范围并生效到之后新建的工件
+    const toTeam = await admin.patch("/api/admin/settings", { json: { defaultVisibility: "team" } });
+    assert.equal(toTeam.status, 200);
+    assert.equal(toTeam.json().defaultVisibility, "team");
+    assert.equal((await member.get("/api/meta")).json().defaultVisibility, "team");
+    const createdTeam = await publish(member, { meta: META, files: { "a.md": "ok" } });
+    assert.equal(createdTeam.status, 200);
+    assert.equal(createdTeam.json().visibility, "team");
+    await admin.patch("/api/admin/settings", { json: { defaultVisibility: "private" } });
+    const createdPrivate = await publish(member, { meta: META, files: { "a.md": "ok" } });
+    assert.equal(createdPrivate.json().visibility, "private");
+
     const record = await audit("?category=settings");
     assert.deepEqual(
       record.items.map((entry: { detail: string }) => entry.detail),
-      ["关闭了公开注册", "打开了公开注册", "单个文件上限 100 MB → 5.0 MB"],
+      [
+        "默认可见范围 团队可见 → 仅自己可见",
+        "默认可见范围 仅自己可见 → 团队可见",
+        "关闭了公开注册",
+        "打开了公开注册",
+        "单个文件上限 100 MB → 5.0 MB",
+      ],
     );
   });
 

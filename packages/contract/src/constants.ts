@@ -1,6 +1,6 @@
 /* 各端都要遵守的常量：默认限制、格式要求、请求头和 Cookie 的名字。 */
 
-import type { ApiKeyScope } from "./types.ts";
+import type { ApiKeyScope, Visibility } from "./types.ts";
 
 /** 单文件 100 MB、单版本 1 GB、最多 500 个文件 */
 export const DEFAULT_LIMITS = {
@@ -10,6 +10,10 @@ export const DEFAULT_LIMITS = {
 } as const;
 
 export const API_KEY_SCOPES: readonly ApiKeyScope[] = ["publish", "read", "comment"];
+
+export const VISIBILITIES: readonly Visibility[] = ["private", "team"];
+export const DEFAULT_VISIBILITY: Visibility = "private";
+export const VISIBILITY_LABEL: Record<Visibility, string> = { private: "仅自己可见", team: "团队可见" };
 
 /** 登录名：3 到 20 位小写字母、数字或连字符，以字母或数字开头 */
 export const HANDLE_RE = /^[a-z0-9][a-z0-9-]{2,19}$/;

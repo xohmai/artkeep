@@ -2,10 +2,11 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowUpRight, Globe, MessageSquareWarning, RotateCcw, Save } from "lucide-react";
-import type { SiteSettings } from "@/lib/types";
+import type { SiteSettings, Visibility } from "@/lib/types";
 import { toast } from "sonner";
 import { useSettings, useStorageUsage, useUpdateSettings } from "@/api/queries";
 import { GitHubIcon } from "@/components/brand";
+import { ChoiceGroup } from "@/components/choice-group";
 import { KindGlyph } from "@/components/kind-icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/input";
@@ -76,6 +77,17 @@ export function SettingsPage() {
       },
     );
 
+  const saveDefaultVisibility = (next: Visibility) => {
+    if (next === settings?.defaultVisibility) return;
+    update.mutate(
+      { defaultVisibility: next },
+      {
+        onSuccess: () => toast.success(next === "team" ? "默认可见范围已设为「团队可见」" : "默认可见范围已设为「仅自己可见」"),
+        onError: (error: Error) => toast.error(error.message || "没有保存成功，请稍后再试"),
+      },
+    );
+  };
+
   const saveLimits = (event: FormEvent) => {
     event.preventDefault();
     if (!form || !settings) return;
@@ -109,7 +121,7 @@ export function SettingsPage() {
 
   return (
     <div className="grid gap-5">
-      <AdminPageHeader section="/admin/settings" title="系统设置" description="谁能注册、能传多大的文件，以及库占了多少空间。" />
+      <AdminPageHeader section="/admin/settings" title="系统设置" description="谁能注册、新建工件的默认可见范围、上传限制，以及库占了多少空间。" />
 
       <Panel
         title="公开注册"
@@ -131,7 +143,33 @@ export function SettingsPage() {
         }
       >
         <p className="max-w-2xl text-xs leading-5 text-fg-3">
-          开启后，任何能访问本站点的人都可以自行注册并查阅库中全部工件。
+          开启后，任何能访问本站点的人都可以自行注册并查阅团队中开放的工件。
+        </p>
+      </Panel>
+
+      <Panel
+        title="新建工件默认可见范围"
+        description={
+          settings?.defaultVisibility === "team"
+            ? "当前默认为「团队可见」。新发布的工件默认对所有登录成员开放。"
+            : "当前默认为「仅自己可见」。新发布的工件只有创建者和管理员能看到，需要时可手动在团队中开放。"
+        }
+        actions={
+          <ChoiceGroup
+            size="sm"
+            aria-label="新建工件默认可见范围"
+            options={[
+              { value: "private", label: "仅自己可见" },
+              { value: "team", label: "团队可见" },
+            ]}
+            value={settings?.defaultVisibility ?? "private"}
+            onChange={(next) => saveDefaultVisibility(next as Visibility)}
+            disabled={!settings || update.isPending}
+          />
+        }
+      >
+        <p className="max-w-2xl text-xs leading-5 text-fg-3">
+          成员在发布页、CLI 或 MCP 中仍可单独指定可见范围，发布后也可随时切换。修改这里只影响之后新建的工件。
         </p>
       </Panel>
 

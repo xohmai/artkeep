@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { FileSearch, TriangleAlert } from "lucide-react";
+import { FileSearch, Lock, TriangleAlert } from "lucide-react";
 import type { ArtifactFile, ArtifactVersion } from "@/lib/types";
 import { toast } from "sonner";
 import { ApiError } from "@/api";
@@ -115,14 +115,21 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
   if (query.isPending) return <ArtifactSkeleton />;
   if (query.isError || !detail || !artifact || !version || !latest) {
     const notFound = query.error instanceof ApiError && query.error.status === 404;
+    const forbidden = query.error instanceof ApiError && query.error.status === 403;
     return (
       <div className="grid flex-1 place-items-center px-6 py-16">
         <EmptyState
-          icon={notFound ? FileSearch : TriangleAlert}
-          title={notFound ? "这个工件不存在" : "工件加载失败"}
-          description={notFound ? "它可能已经被删除，或者链接里的 ID 不对。" : (query.error?.message ?? "请稍后再试")}
+          icon={forbidden ? Lock : notFound ? FileSearch : TriangleAlert}
+          title={forbidden ? "你没有权限查看这个工件" : notFound ? "这个工件不存在" : "工件加载失败"}
+          description={
+            forbidden
+              ? "这个工件目前仅创建者可见。如需查阅，请联系创建者在团队中开放，或通过分享链接访问。"
+              : notFound
+                ? "它可能已经被删除，或者链接里的 ID 不对。"
+                : (query.error?.message ?? "请稍后再试")
+          }
           actions={
-            notFound ? (
+            notFound || forbidden ? (
               <a href="/" className={buttonVariants()}>
                 回到工件库
               </a>

@@ -9,11 +9,13 @@ import {
   FilePlus2,
   FolderOpen,
   LoaderCircle,
+  Lock,
   Plus,
   RotateCcw,
+  Users,
   X,
 } from "lucide-react";
-import type { Artifact, ArtifactDetail, FileKind, ProgressEvent } from "@/lib/types";
+import type { Artifact, ArtifactDetail, FileKind, ProgressEvent, Visibility } from "@/lib/types";
 import { ApiError } from "@/api";
 import { toast } from "sonner";
 import { queryKeys, useAppendVersion, useCreateArtifact, useLibraryMeta } from "@/api/queries";
@@ -23,6 +25,7 @@ import { kindOf } from "@/lib/file-kind";
 import { basename, dirname, formatBytes, cn } from "@/lib/utils";
 import { pendingUpload, usePendingUpload } from "@/lib/pending-upload";
 import { KindGlyph } from "@/components/kind-icon";
+import { VisibilityBadge } from "@/components/bits";
 import { Field } from "@/components/field";
 import { CopyButton } from "@/components/copy-button";
 import { InlineCode } from "@/components/code-block";
@@ -81,6 +84,8 @@ export function PublishPage({ target }: PublishPageProps) {
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [projectName, setProjectName] = useState(target?.projectName ?? "");
+  const [visibility, setVisibility] = useState<Visibility>("private");
+  const [visibilityTouched, setVisibilityTouched] = useState(false);
   const [message, setMessage] = useState("");
   const [mainPath, setMainPath] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -117,6 +122,13 @@ export function PublishPage({ target }: PublishPageProps) {
   useEffect(() => {
     if (!titleTouched) setTitle(mainEntry ? prettyName(mainEntry.path) : "");
   }, [mainEntry, titleTouched]);
+
+  // 没有手动改过可见范围时，跟着站点默认设置走
+  useEffect(() => {
+    if (!visibilityTouched && meta.data?.defaultVisibility) {
+      setVisibility(meta.data.defaultVisibility);
+    }
+  }, [meta.data?.defaultVisibility, visibilityTouched]);
 
   const limits = meta.data?.limits;
   const totalSize = entries.reduce((sum, entry) => sum + entry.file.size, 0);
@@ -186,7 +198,7 @@ export function PublishPage({ target }: PublishPageProps) {
     } else {
       create.mutate(
         {
-          input: { title: title.trim(), description: description.trim(), tags, projectName: projectName.trim(), mainPath: mainEntry.path, files },
+          input: { title: title.trim(), description: description.trim(), tags, projectName: projectName.trim(), visibility, mainPath: mainEntry.path, files },
           onProgress: setProgress,
           signal: controller.signal,
         },
@@ -205,6 +217,8 @@ export function PublishPage({ target }: PublishPageProps) {
     setTitleTouched(false);
     setDescription("");
     setTags([]);
+    setVisibilityTouched(false);
+    setVisibility(meta.data?.defaultVisibility ?? "private");
     setMessage("");
     setMainPath(null);
   };
@@ -229,10 +243,16 @@ export function PublishPage({ target }: PublishPageProps) {
             已发布 <span className="font-semibold">v{version.number}</span>
           </p>
           <h1 className="mt-2 font-serif text-[28px] leading-tight font-semibold text-foreground">{done.title}</h1>
-          <p className="mt-2 text-[13px] text-fg-3 tnum">
-            {version.files.length} 个文件 · {formatBytes(version.files.reduce((sum, file) => sum + file.size, 0))}
-            {target ? null : done.projectId ? ` · 项目 ${projectName.trim()}` : " · 未归入项目"}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[13px] text-fg-3 tnum">
+            <span>
+              {version.files.length} 个文件 · {formatBytes(version.files.reduce((sum, file) => sum + file.size, 0))}
+              {target ? null : done.projectId ? ` · 项目 ${projectName.trim()}` : " · 未归入项目"}
+            </span>
+            <VisibilityBadge visibility={done.visibility} size="sm" />
+          </div>
+          {!target && done.visibility === "private" && (
+            <p className="mt-2 text-xs text-fg-4">当前仅自己和管理员可见，需要给同事看时可在详情页「分享」中对团队开放。</p>
+          )}
 
           <div className="mt-6 flex w-full items-center gap-2 rounded-lg border border-line bg-card px-3 py-2.5 shadow-card">
             <code className="min-w-0 flex-1 truncate text-left font-mono text-[13px] text-copper-text">{url.replace(window.location.origin, "")}</code>
@@ -534,6 +554,60 @@ export function PublishPage({ target }: PublishPageProps) {
               </Select>
             </Field>
           </div>
+
+          {!target && (
+            <Field label="可见范围" hint="发布后随时可以在工件详情的「分享」里切换。">
+              <div role="radiogroup" aria-label="可见范围" className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      value: "private",
+                      label: "仅自己可见",
+                      desc: "只有你自己和管理员能看到，适合草稿与个人成果",
+                      Icon: Lock,
+                    },
+                    {
+                      value: "team",
+                      label: "在团队中开放",
+                      desc: "站点内所有登录成员均可查看、评论和追加版本",
+                      Icon: Users,
+                    },
+                  ] as const
+                ).map(({ value, label, desc, Icon }) => {
+                  const active = visibility === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setVisibility(value);
+                        setVisibilityTouched(true);
+                      }}
+                      className={cn(
+                        "flex items-start gap-3 rounded-lg border p-3.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
+                        active ? "border-copper-line bg-copper-wash/40 text-foreground" : "border-line bg-card/70 text-fg-2 hover:border-line-3",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 grid size-7 shrink-0 place-items-center rounded-md border",
+                          active ? "border-copper-line bg-copper-wash text-copper-text" : "border-line bg-ink-950/40 text-fg-3",
+                        )}
+                      >
+                        <Icon className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[13.5px] font-medium">{label}</span>
+                        <span className="mt-0.5 block text-xs leading-5 text-fg-3">{desc}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+          )}
 
           {!target && (
             <Field

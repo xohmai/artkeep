@@ -23,6 +23,7 @@ import type {
   StorageUsage,
   User,
   UserStatus,
+  Visibility,
 } from "@/lib/types";
 
 // 接口出错时服务端给的状态码、错误码和提示，和网页用的是同一个类
@@ -45,7 +46,7 @@ export interface ApiClient {
 
   /* ---------- 工件 ---------- */
 
-  getMeta(): Promise<LibraryMeta>;
+  getMeta(includeAll?: boolean): Promise<LibraryMeta>;
   listArtifacts(params: ListParams): Promise<ListResult>;
   getArtifact(id: string): Promise<ArtifactDetail>;
   /** 文件按 multipart 上传，进度按已发出的字节估算 */
@@ -56,6 +57,7 @@ export interface ApiClient {
     onProgress?: (event: ProgressEvent) => void,
     signal?: AbortSignal,
   ): Promise<Artifact>;
+  updateArtifactVisibility(artifactId: string, visibility: Visibility): Promise<Artifact>;
   deleteArtifact(artifactId: string): Promise<void>;
   addComment(artifactId: string, input: { versionNumber: number; body: string }): Promise<Comment>;
   deleteComment(artifactId: string, commentId: string): Promise<void>;

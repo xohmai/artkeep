@@ -15,6 +15,7 @@ import type {
   ListResult,
   ShareLink,
   User,
+  Visibility,
 } from "@artkeep/contract/types";
 import { CliError } from "./errors.ts";
 
@@ -30,6 +31,7 @@ export interface PublishInput {
   description?: string;
   tags?: string[];
   projectName?: string;
+  visibility?: Visibility;
   mainPath?: string | null;
   message?: string;
   baseline?: number | null;
@@ -126,6 +128,11 @@ export class ArtkeepClient {
     return this.request<T>("POST", path, body);
   }
 
+  private patchJson<T>(path: string, body: unknown = {}): Promise<T> {
+    this.requireToken();
+    return this.request<T>("PATCH", path, body);
+  }
+
   private deleteJson<T>(path: string): Promise<T> {
     this.requireToken();
     return this.request<T>("DELETE", path);
@@ -207,6 +214,7 @@ export class ArtkeepClient {
       message: input.message ?? "",
       source: input.source ?? "cli",
     };
+    if (input.visibility !== undefined) meta.visibility = input.visibility;
     if (input.baseline !== undefined && input.baseline !== null) meta.baseline = input.baseline;
     const form = new FormData();
     form.append("meta", JSON.stringify(meta));
@@ -242,6 +250,8 @@ export class ArtkeepClient {
     if (query.projectId) search.set("projectId", query.projectId);
     if (query.creatorId) search.set("creatorId", query.creatorId);
     if (query.kinds?.length) search.set("kinds", query.kinds.join(","));
+    if (query.visibility) search.set("visibility", query.visibility);
+    if (query.includeAll) search.set("includeAll", "1");
     if (query.range) search.set("range", query.range);
     if (query.sort) search.set("sort", query.sort);
     if (query.offset !== undefined) search.set("offset", String(query.offset));
@@ -252,6 +262,10 @@ export class ArtkeepClient {
 
   get(id: string): Promise<ArtifactDetail> {
     return this.getJson(`/artifacts/${segment(id.trim().toLowerCase())}`);
+  }
+
+  setVisibility(id: string, visibility: Visibility): Promise<Artifact> {
+    return this.patchJson(`/artifacts/${segment(id.trim().toLowerCase())}`, { visibility });
   }
 
   async deleteArtifact(id: string): Promise<void> {
@@ -350,6 +364,8 @@ export interface ListQuery {
   projectId?: string | "none";
   creatorId?: string;
   kinds?: string[];
+  visibility?: Visibility;
+  includeAll?: boolean;
   range?: "day" | "week" | "month" | "all";
   sort?: "updated" | "created" | "title";
   offset?: number;

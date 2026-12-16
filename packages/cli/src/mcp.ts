@@ -55,6 +55,7 @@ function summaryOf(item: ArtifactSummary, server: string) {
     description: item.description,
     tags: item.tags,
     project: item.projectName,
+    visibility: item.visibility,
     latestVersion: item.latestVersion,
     fileCount: item.fileCount,
     sizeBytes: item.size,
@@ -91,6 +92,7 @@ function detailOf(detail: ArtifactDetail, version: ArtifactVersion, server: stri
     description: artifact.description,
     tags: artifact.tags,
     project: detail.projectName,
+    visibility: artifact.visibility,
     creator: authorOf(detail, artifact.createdById),
     createdAt: when(artifact.createdAt),
     updatedAt: when(artifact.updatedAt),
@@ -155,8 +157,9 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
     {
       title: "发布工件",
       description:
-        "把本地的一个文件或一个目录发布到团队的 Artkeep 工件库，返回可以在浏览器里打开的链接。" +
-        "适合保存要给同事看的成果：报告、图表、导出的数据、生成的网页。目录里的文件按相对路径保留。" +
+        "把本地的一个文件或一个目录发布到 Artkeep 工件库，返回可以在浏览器里打开的链接。" +
+        "适合保存报告、图表、导出的数据、生成的网页。目录里的文件按相对路径保留。" +
+        "不传 visibility 时按站点默认设置（通常默认 private 仅自己和管理员可见）；需要让同事直接看到时可传 visibility: \"team\"，或发布后调用 set_artifact_visibility。" +
         rootScope +
         "给了 artifactId 就是给已有的工件追加一个新版本：每个版本都是完整的快照，要把这个版本的全部文件都带上；工件的链接不变，始终指向最新的版本。",
       inputSchema: {
@@ -173,6 +176,7 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
         description: z.string().max(500).optional().describe("描述"),
         tags: z.array(z.string()).max(8).optional().describe("标签"),
         project: z.string().max(60).optional().describe("归入哪个项目，还没有的话会新建。不写的话，在 git 仓库里就用仓库所在的目录名"),
+        visibility: z.enum(["private", "team"]).optional().describe("新建工件的可见范围：private（仅自己和管理员可见）或 team（在团队中对所有登录成员开放）。不写按站点默认设置"),
         mainPath: z.string().optional().describe("默认打开的文件，版本内的相对路径。不写由服务端挑"),
         message: z.string().max(1000).optional().describe("这个版本的发布说明"),
         baseline: z.number().int().min(1).optional().describe("你上次读到这个工件时的最新版本号。线上已经比它新时会拒绝发布，免得盖掉别人刚追加的版本"),
@@ -203,6 +207,7 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
         return show({
           id: artifact.id,
           title: artifact.title,
+          visibility: artifact.visibility,
           version: version.number,
           appended,
           mainPath: version.mainPath,
@@ -219,11 +224,14 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
     "list_artifacts",
     {
       title: "列出工件",
-      description: "列出工件库里的工件，新的在前。可以按关键词、标签、项目筛选。要接着上次的工件继续做，先用它找到是哪一个。",
+      description:
+        "列出自己有权查看的工件（自己的工件 + 团队开放的工件），新的在前。可以按关键词、标签、项目、可见范围筛选。要接着上次的工件继续做，先用它找到是哪一个。",
       inputSchema: {
         q: z.string().optional().describe("关键词：搜标题、描述和标签"),
         tag: z.string().optional().describe("只看带这个标签的工件"),
         project: z.string().optional().describe("只看某个项目，写项目名或 ID"),
+        visibility: z.enum(["private", "team"]).optional().describe("按可见范围筛选：private（仅自己可见）或 team（团队可见）"),
+        includeAll: z.boolean().optional().describe("仅管理员有效：设为 true 时包含其他成员的私密工件"),
         limit: z.number().int().min(1).max(100).default(30).describe("最多列出多少个"),
         offset: z.number().int().min(0).default(0).describe("从第几个开始，翻页用"),
       },
@@ -232,7 +240,11 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
     (input) =>
       attempt(async () => {
         const projectId = input.project?.trim() ? await resolveProjectId(client, input.project) : undefined;
-        const result = await listArtifacts(client, { q: input.q, projectId, limit: input.limit, offset: input.offset }, input.tag ? [input.tag] : []);
+        const result = await listArtifacts(
+          client,
+          { q: input.q, projectId, visibility: input.visibility, includeAll: input.includeAll, limit: input.limit, offset: input.offset },
+          input.tag ? [input.tag] : [],
+        );
         return show({ total: result.total, items: result.items.map((item) => summaryOf(item, options.server)) });
       }),
   );
@@ -335,6 +347,30 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
   );
 
   server.registerTool(
+    "set_artifact_visibility",
+    {
+      title: "调整工件可见范围",
+      description:
+        "调整工件在团队内的可见范围：private（仅创建者和管理员可见）或 team（在团队中对所有登录成员开放）。只有创建者和管理员能调整。",
+      inputSchema: {
+        id,
+        visibility: z.enum(["private", "team"]).describe("目标可见范围：private（仅自己可见）或 team（团队可见）"),
+      },
+      annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (input) =>
+      attempt(async () => {
+        const artifact = await client.setVisibility(input.id, input.visibility);
+        return show({
+          id: artifact.id,
+          title: artifact.title,
+          visibility: artifact.visibility,
+          url: artifactUrl(options.server, artifact.id),
+        });
+      }),
+  );
+
+  server.registerTool(
     "delete_artifact",
     {
       title: "删除工件",
@@ -416,8 +452,9 @@ function buildInstructions(root: string | null): string {
       ? `调用 publish_artifact 时请优先传绝对路径（允许根目录：${root}；若传相对路径，将按该目录而非当前会话工作目录解析）。`
       : "调用 publish_artifact 时请优先传绝对路径（若传相对路径，将按 MCP 进程启动目录解析）。";
   return (
-    "Artkeep 是团队的工件库。文件、文档和数据用 publish_artifact 发布上去之后，同事可以在浏览器里查阅、评论和分享，" +
-    "别的 agent 也能用 list_artifacts 找到它、用 read_artifact 按路径取出文件接着做。" +
+    "Artkeep 是你和团队共用的工件库。文件、文档和数据用 publish_artifact 发布上去之后，可以在浏览器里在线预览、评论和分享；" +
+    "新建工件默认按站点设置（通常为 private 仅自己和管理员可见），要让同事直接查阅时可传入 visibility: \"team\" 或用 set_artifact_visibility 对团队开放。" +
+    "别的 agent 能用 list_artifacts 找到自己或团队开放的工件、用 read_artifact 按路径取出文件接着做。" +
     "完成了一件值得留存或要交给别人看的东西时发布它，并把返回的链接告诉用户；发布新版本之前先用 read_artifact 看看有没有新的评论。" +
     pathHint
   );

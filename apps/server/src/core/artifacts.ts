@@ -1,7 +1,7 @@
 /* 工件：发布、追加版本、列表、详情、删除、评论。
    HTTP 接口、以后的 HTTP MCP 和 CLI 共用的就是这一份实现和这一套权限。 */
 
-import { ApiError, DAY, formatBytes, isTextLike, randomId } from "@artkeep/contract";
+import { ApiError, DAY, VISIBILITIES, VISIBILITY_LABEL, formatBytes, isTextLike, randomId } from "@artkeep/contract";
 import type {
   Artifact,
   ArtifactDetail,
@@ -17,6 +17,7 @@ import type {
   PublishSource,
   TimeRange,
   User,
+  Visibility,
 } from "@artkeep/contract/types";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { artifacts, comments, files, projects, shares, users, versions } from "../db/schema.ts";
@@ -24,10 +25,10 @@ import type { ArtifactRow, CommentRow, FileRow, VersionRow } from "../db/schema.
 import type { Executor } from "../db/index.ts";
 import { now, type AppContext } from "./context.ts";
 import { recordAudit } from "./audit.ts";
-import { canDeleteArtifact, canDeleteComment, requireScope } from "./policy.ts";
+import { assertCanViewArtifact, canDeleteArtifact, canDeleteComment, canManageArtifact, requireScope } from "./policy.ts";
 import { toComment, toShare, toUser } from "./serialize.ts";
 import type { Actor } from "./auth.ts";
-import { getLimits } from "./settings.ts";
+import { getLimits, getSettings } from "./settings.ts";
 import { asObject, asString, bad, optionalNumber, optionalString } from "../lib/validate.ts";
 import { cleanRelativePath } from "../lib/paths.ts";
 
@@ -62,6 +63,8 @@ export interface PublishMeta {
   tags: string[];
   /** 空字符串表示不归入项目 */
   projectName: string;
+  /** null 表示沿用站点的默认可见范围 */
+  visibility: Visibility | null;
   mainPath: string | null;
   message: string;
   source: PublishSource;
@@ -81,7 +84,7 @@ export function parsePublishMeta(value: unknown, actor: Actor, mode: "create" | 
   const baseline = optionalNumber(body.baseline, "基线版本");
   if (baseline !== undefined && (!Number.isInteger(baseline) || baseline < 1)) throw bad("基线版本要是从 1 开始的整数");
   const common = { mainPath: requestedMain ? cleanRelativePath(requestedMain) : null, message, source, baseline: baseline ?? null };
-  if (mode === "append") return { title: "", description: "", tags: [], projectName: "", ...common };
+  if (mode === "append") return { title: "", description: "", tags: [], projectName: "", visibility: null, ...common };
 
   const title = typeof body.title === "string" ? body.title.trim() : "";
   if (!title || title.length > 120) throw new ApiError(400, "标题需要 1 到 120 个字", "bad_title");
@@ -97,7 +100,14 @@ export function parsePublishMeta(value: unknown, actor: Actor, mode: "create" | 
   }
   const projectName = (optionalString(body.projectName, "项目名") ?? "").trim();
   if (projectName.length > 60) throw new ApiError(400, "项目名最多 60 个字", "bad_project");
-  return { title, description, tags, projectName, ...common };
+  let visibility: Visibility | null = null;
+  if (body.visibility !== undefined && body.visibility !== null && body.visibility !== "") {
+    if (typeof body.visibility !== "string" || !(VISIBILITIES as readonly string[]).includes(body.visibility)) {
+      throw new ApiError(400, "可见范围只能是 private 或 team", "bad_visibility");
+    }
+    visibility = body.visibility as Visibility;
+  }
+  return { title, description, tags, projectName, visibility, ...common };
 }
 
 /** 按限制核对这批文件。上传时是一边收一边查的，这里是入库前的最后一道 */
@@ -196,6 +206,7 @@ function loadArtifact(db: Executor, row: ArtifactRow): Artifact {
     description: row.description,
     tags: [...row.tags],
     projectId: row.projectId,
+    visibility: row.visibility,
     createdById: row.createdById,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -268,12 +279,14 @@ export function publish(ctx: AppContext, actor: Actor, meta: PublishMeta, staged
       const at = now(ctx);
       const fileRows = placeFiles(ctx, id, 1, sorted);
       const main = sorted.find((file) => file.path === mainPath) ?? sorted[0];
+      const visibility = meta.visibility ?? getSettings(tx).defaultVisibility;
       const row: ArtifactRow = {
         id,
         title: meta.title,
         description: meta.description,
         tags: meta.tags,
         projectId: resolveProject(tx, at, meta.projectName),
+        visibility,
         createdById: user.id,
         createdAt: at,
         updatedAt: at,
@@ -289,7 +302,7 @@ export function publish(ctx: AppContext, actor: Actor, meta: PublishMeta, staged
         action: "publish",
         artifactId: id,
         title: row.title,
-        detail: `首次发布 v1 · ${fileRows.length} 个文件 · ${SOURCE_LABEL[meta.source]}`,
+        detail: `首次发布 v1 · ${VISIBILITY_LABEL[visibility]} · ${fileRows.length} 个文件 · ${SOURCE_LABEL[meta.source]}`,
       });
       return loadArtifact(tx, row);
     });
@@ -310,6 +323,7 @@ export function appendVersion(ctx: AppContext, actor: Actor, artifactId: string,
     return ctx.db.transaction((tx) => {
       const at = now(ctx);
       const row = requireArtifact(tx, artifactId);
+      assertCanViewArtifact(actor, row);
       const previous = tx
         .select()
         .from(versions)
@@ -354,6 +368,33 @@ export function appendVersion(ctx: AppContext, actor: Actor, artifactId: string,
   }
 }
 
+/** 调整工件的可见范围。只有创建者和管理员能调整 */
+export function updateArtifactVisibility(ctx: AppContext, actor: Actor, artifactId: string, input: unknown): Artifact {
+  const user = requireScope(actor, "publish");
+  const body = asObject(input, "可见范围");
+  const raw = body.visibility;
+  if (typeof raw !== "string" || !(VISIBILITIES as readonly string[]).includes(raw)) {
+    throw new ApiError(400, "可见范围只能是 private 或 team", "bad_visibility");
+  }
+  const visibility = raw as Visibility;
+  return ctx.db.transaction((tx) => {
+    const at = now(ctx);
+    const row = requireArtifact(tx, artifactId);
+    if (!canManageArtifact(actor, row)) throw new ApiError(403, "只有创建者和管理员能调整可见范围", "forbidden");
+    if (row.visibility !== visibility) {
+      tx.update(artifacts).set({ visibility }).where(eq(artifacts.id, row.id)).run();
+      recordAudit(tx, at, {
+        userId: user.id,
+        action: "visibility",
+        artifactId: row.id,
+        title: row.title,
+        detail: visibility === "team" ? "在团队中开放了工件" : "改为仅自己可见",
+      });
+    }
+    return loadArtifact(tx, { ...row, visibility });
+  });
+}
+
 /** 删除工件。只有创建者和管理员能删；它的分享链接和评论一并清掉 */
 export function deleteArtifact(ctx: AppContext, actor: Actor, artifactId: string): void {
   const user = requireScope(actor, "publish");
@@ -381,9 +422,10 @@ export function deleteArtifact(ctx: AppContext, actor: Actor, artifactId: string
 
 /* ---------- 读取 ---------- */
 
-export function getArtifactDetail(ctx: AppContext, id: string): ArtifactDetail {
+export function getArtifactDetail(ctx: AppContext, actor: Actor, id: string): ArtifactDetail {
   return ctx.db.transaction((tx) => {
     const row = requireArtifact(tx, id);
+    assertCanViewArtifact(actor, row);
     const artifact = loadArtifact(tx, row);
     // 同一毫秒里的记录按写入顺序排，新的在前
     const commentRows = tx
@@ -446,13 +488,15 @@ function facet<T>(rows: ArtifactRow[], keyOf: (row: ArtifactRow) => T, nameOf: (
     .sort((a, b) => b.count - a.count);
 }
 
-export function listArtifacts(ctx: AppContext, params: ListParams): ListResult {
+export function listArtifacts(ctx: AppContext, actor: Actor, params: ListParams): ListResult {
   const at = now(ctx);
   const q = params.q?.trim() ?? "";
   const rangeMs = RANGE_MS[params.range ?? "all"] ?? Infinity;
+  const includeAll = actor.user.role === "admin" && params.includeAll === true;
+  const access = includeAll ? undefined : or(eq(artifacts.visibility, "team"), eq(artifacts.createdById, actor.user.id));
   const search = searchCondition(q);
   const recent = Number.isFinite(rangeMs) ? gte(artifacts.updatedAt, at - rangeMs) : undefined;
-  const base = ctx.db.select().from(artifacts).where(and(search, recent)).all();
+  const base = ctx.db.select().from(artifacts).where(and(access, search, recent)).all();
   // 新的在前，后面按这个顺序统计筛选项
   base.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id));
 
@@ -479,6 +523,7 @@ export function listArtifacts(ctx: AppContext, params: ListParams): ListResult {
       if (params.projectId === "none" ? row.projectId !== null : row.projectId !== params.projectId) return false;
     }
     if (params.creatorId && row.createdById !== params.creatorId) return false;
+    if (params.visibility && row.visibility !== params.visibility) return false;
     if (kindFilter.length > 0 && !kindFilter.includes(row.mainKind)) return false;
     return true;
   });
@@ -525,6 +570,7 @@ export function listArtifacts(ctx: AppContext, params: ListParams): ListResult {
         tags: row.tags,
         projectId: row.projectId,
         projectName: row.projectId === null ? null : (projectName.get(row.projectId) ?? null),
+        visibility: row.visibility,
         createdById: row.createdById,
         creatorName: userName.get(row.createdById) ?? "已删除的成员",
         createdAt: row.createdAt,
@@ -559,6 +605,7 @@ export function addComment(ctx: AppContext, actor: Actor, artifactId: string, in
   return ctx.db.transaction((tx) => {
     const at = now(ctx);
     const row = requireArtifact(tx, artifactId);
+    assertCanViewArtifact(actor, row);
     const version = tx
       .select({ id: versions.id })
       .from(versions)
@@ -583,10 +630,12 @@ export function addComment(ctx: AppContext, actor: Actor, artifactId: string, in
 export function deleteComment(ctx: AppContext, actor: Actor, artifactId: string, commentId: string): void {
   requireScope(actor, "comment");
   ctx.db.transaction((tx) => {
+    const artifact = requireArtifact(tx, artifactId);
+    assertCanViewArtifact(actor, artifact);
     const comment = tx
       .select()
       .from(comments)
-      .where(and(eq(comments.artifactId, artifactId.trim().toLowerCase()), eq(comments.id, commentId)))
+      .where(and(eq(comments.artifactId, artifact.id), eq(comments.id, commentId)))
       .get();
     if (!comment) throw new ApiError(404, "评论不存在", "not_found");
     if (!canDeleteComment(actor, comment)) throw new ApiError(403, "只能删除自己的评论", "forbidden");
@@ -598,6 +647,7 @@ export function listComments(ctx: AppContext, actor: Actor, artifactId: string):
   requireScope(actor, "read");
   return ctx.db.transaction((tx) => {
     const row = requireArtifact(tx, artifactId);
+    assertCanViewArtifact(actor, row);
     return tx
       .select()
       .from(comments)
@@ -608,11 +658,12 @@ export function listComments(ctx: AppContext, actor: Actor, artifactId: string):
   });
 }
 
-/** 取某个文件的内容之前先确认它存在、属于哪个工件 */
-export function requireFile(ctx: AppContext, fileId: string): { file: FileRow; artifact: ArtifactRow } {
+/** 取某个文件的内容之前先确认它存在、属于哪个工件，以及当前用户有权访问 */
+export function requireFile(ctx: AppContext, actor: Actor, fileId: string): { file: FileRow; artifact: ArtifactRow } {
   const file = ctx.db.select().from(files).where(eq(files.id, fileId)).get();
   if (!file) throw new ApiError(404, "文件不存在", "not_found");
   const artifact = ctx.db.select().from(artifacts).where(eq(artifacts.id, file.artifactId)).get();
   if (!artifact) throw new ApiError(404, "工件不存在或已被删除", "not_found");
+  assertCanViewArtifact(actor, artifact);
   return { file, artifact };
 }

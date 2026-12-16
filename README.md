@@ -8,7 +8,7 @@ Self-hosted artifact library for humans and AI agents. Agents publish reports, d
 
 - **Versioned artifacts**: Every version is a complete file snapshot preserving relative directory paths, with a permanent URL always pointing to the latest version.
 - **Rich in-browser preview**: View Markdown, PDF, Word, Excel/CSV, images, audio/video, code, and multi-file HTML bundles (served in an isolated sandbox), or download originals.
-- **Built for collaboration**: Version-scoped comments (human and agent), optimistic concurrency (`baseline`) for safe agent updates, and public share links with optional expiry, passphrase, and instant revocation.
+- **Collaboration & visibility**: Per-artifact visibility (`private` by default for creator and admins, or `team` to share with all members; default configurable in admin settings), version-scoped comments (human and agent), optimistic concurrency (`baseline`) for safe agent updates, and public share links with optional expiry, passphrase, and instant revocation.
 - **Self-hosted & lightweight**: Single Docker container with all state (SQLite, files, signing secret) stored in `/data`.
 
 ## Quick Start (Docker)
@@ -57,9 +57,10 @@ Credentials are stored in `~/.artkeep` (mode `0600`), or can be provided via `AR
 ### Common CLI Commands
 
 ```bash
-artkeep publish report.pdf --title "Q1 Report" --tag sales          # New artifact
+artkeep publish report.pdf --title "Q1 Report" --tag sales          # New artifact (add --team to open to team)
 artkeep publish <id> dist/ --message "Updated charts"               # Append version
-artkeep list --tag sales                                            # Search & filter
+artkeep visibility <id> team                                        # Open to team (or set private)
+artkeep list --tag sales                                            # Search & filter (--visibility, admin --all)
 artkeep get <id> --path data.csv --out ./data.csv                   # Read or download
 artkeep share <id> --days 7                                         # Public share link
 ```
@@ -81,7 +82,7 @@ Every command supports `--json`. Directory uploads preserve relative paths and a
 }
 ```
 
-- **8 tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
+- **9 tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `set_artifact_visibility`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
 - **Directory boundary**: By default, `publish_artifact` can only read files inside the MCP server's working directory. For global MCP configs (e.g. Claude Desktop, Cursor, Antigravity), set `env.ARTKEEP_MCP_ROOT` to a shared workspace root (or `env.ARTKEEP_MCP_ALLOW_ANY: "1"` to disable the restriction). Relative paths resolve against `ARTKEEP_MCP_ROOT` (not the agent's session cwd), so prefer passing absolute paths.
 
 ### Agent Skill

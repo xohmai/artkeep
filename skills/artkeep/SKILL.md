@@ -9,8 +9,8 @@ Artkeep 是团队自己的工件库。文件发布上去之后有一个固定的
 
 有两套用法，内容相同，哪套能用就用哪套：
 
-- **MCP 工具**：`publish_artifact`、`list_artifacts`、`read_artifact`、`open_artifact`、`share_artifact`、`delete_artifact`、`comment_list`、`comment_create`。
-- **命令行**：`artkeep publish`、`list`、`get`、`open`、`share`、`unshare`、`delete`（命令行都支持 `--json`）。
+- **MCP 工具**：`publish_artifact`、`list_artifacts`、`read_artifact`、`open_artifact`、`set_artifact_visibility`、`share_artifact`、`delete_artifact`、`comment_list`、`comment_create`。
+- **命令行**：`artkeep publish`、`list`、`get`、`open`、`visibility`、`share`、`unshare`、`delete`（命令行都支持 `--json`）。
 
 两套都没有时，看文末的「还没装好」。
 
@@ -24,24 +24,26 @@ Artkeep 是团队自己的工件库。文件发布上去之后有一个固定的
 
 大小上限默认是单个文件 100 MB、一个版本合计 1 GB、最多 500 个文件（管理员可以调）。超了会在上传前就被拦下，不用先传一遍试。
 
-不要发布的东西：中间产物和没给用户看过的草稿；密钥、证书、带个人信息的原始数据（发布目录时会自动跳过 `.env`、`.env.local` 这类文件，其余的自己判断，拿不准就先问）。工件库里的东西对登录的同事都可见——它是内部的，不是公开的，但也不是只给自己看的。
+不要发布的东西：密钥、证书以及没经用户允许的敏感原始数据（发布目录时会自动跳过 `.env`、`.env.local` 这类文件，其余的自己判断，拿不准就先问）。工件支持两种可见范围：`private`（仅创建者和管理员可见，站点默认设置）和 `team`（在团队中对所有登录成员开放）。如果不确定用户是否要公开给全团队，先按默认发布或设为 `private`，需要给同事看时再传 `visibility: "team"` 或调用 `set_artifact_visibility` 对团队开放。
 
 ## 发布
 
 MCP：
 
 ```json
-{ "path": "/path/to/project/dist/report", "title": "2026 年 Q1 销售报告", "tags": ["销售", "季度"], "mainPath": "index.html" }
+{ "path": "/path/to/project/dist/report", "title": "2026 年 Q1 销售报告", "tags": ["销售", "季度"], "mainPath": "index.html", "visibility": "team" }
 ```
 
 - `path` 是本地的文件或目录，**优先传绝对路径**。MCP 服务的相对路径按其允许根目录（`ARTKEEP_MCP_ROOT` 或 MCP 进程启动目录）解析，通常不是当前会话的工作目录；若传相对路径且目录不一致会报「找不到文件或目录」。
+- `visibility` 可选：`private`（仅自己和管理员可见）或 `team`（团队可见）；不写则使用站点默认设置。
 - 发布目录时里面的文件按相对路径整个保留；是网页之类的多文件成果时，用 `mainPath` 指定默认打开的入口。
-- 返回里有 `id`、`url`、`version` 和文件清单。**把 `url` 告诉用户**，这是他们要的东西。
+- 返回里有 `id`、`url`、`visibility`、`version` 和文件清单。**把 `url` 告诉用户**，这是他们要的东西。
 
 命令行：
 
 ```bash
 artkeep publish 报告.pdf --title "2026 年 Q1 销售报告" --tag 销售 --tag 季度
+artkeep publish 报告.pdf --title "2026 年 Q1 销售报告" --team       # 直接在团队中开放
 ```
 
 标题写清楚是什么（「2026 年 Q1 销售报告」，不是「report」）；标签写两三个，方便以后按标签找。不写标题时用的是文件名或目录名。
@@ -53,7 +55,7 @@ artkeep publish 报告.pdf --title "2026 年 Q1 销售报告" --tag 销售 --tag
 - MCP：`publish_artifact` 带 `artifactId`，`message` 写这一版改了什么。
 - 命令行：`artkeep publish <id> <文件或目录> --message "补上了华东的数据"`。
 
-**每次追加都带上 `baseline`**，填你最后一次 `read_artifact` 时看到的 `version`；还没读过就先读一次再发。这期间别人也追加过的话，服务端会拒绝并告诉你线上已经是第几版——重新读一遍、合并对方的改动再发，别硬盖上去。团队成员都能给任何工件追加版本（只有删除限定创建者和管理员），所以这道保险是唯一挡住互相覆盖的东西。
+**每次追加都带上 `baseline`**，填你最后一次 `read_artifact` 时看到的 `version`；还没读过就先读一次再发。这期间别人也追加过的话，服务端会拒绝并告诉你线上已经是第几版——重新读一遍、合并对方的改动再发，别硬盖上去。在团队中开放的工件，团队成员都能追加版本（只有删除和调整可见范围限定创建者和管理员），所以这道保险是唯一挡住互相覆盖的东西。
 
 每个版本都是**完整的一份文件**，不是增量：追加时把这个版本的文件全带上，否则旧版本里有、这次没传的文件在新版本里就没有了。原文件还在本地，就把它们和改动一起发；不在本地的话，文本文件可以用 `read_artifact` 读出来写成文件，二进制文件（Word、Excel、PDF、图片）读不回来——这时让用户运行 `artkeep get <id> --out <目录>` 把当前版本下载到本地，改完再发整个目录。
 
@@ -80,7 +82,8 @@ artkeep publish 报告.pdf --title "2026 年 Q1 销售报告" --tag 销售 --tag
 ## 给用户看
 
 - `open_artifact`：在用户的浏览器里打开（可以指定 `version` 和 `path`），返回链接。生成了排版复杂的东西、或者用户要看大文件时用它。
-- `share_artifact`：建一条**不用登录**就能打开的链接，给工件库以外的人用。因为拿到链接的任何人都能看，先确认用户确实要往外发再建。默认设一个有效期（`expiresDays`，对外发送常用 7 到 30 天），用户明确要长期有效才不设；要口令的用户会说。撤回用 `stop: true`。
+- `set_artifact_visibility`：调整工件在团队内的可见范围——`team`（在团队中开放，所有登录成员可见）或 `private`（仅创建者和管理员可见）。命令行用 `artkeep visibility <id> team|private`。
+- `share_artifact`：建一条**不用登录**就能打开的链接，给工件库以外的人或指定对象用（即使工件设为 `private` 也可以创建外链）。因为拿到链接的任何人都能看，先确认用户确实要往外发再建。默认设一个有效期（`expiresDays`，对外发送常用 7 到 30 天），用户明确要长期有效才不设；要口令的用户会说。撤回用 `stop: true`。
 
 ## 评论
 

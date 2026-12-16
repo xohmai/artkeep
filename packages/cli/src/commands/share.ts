@@ -2,9 +2,10 @@
 
 import type { Command } from "commander";
 import { InvalidArgumentError } from "commander";
-import type { ShareLink } from "@artkeep/contract/types";
+import { VISIBILITIES, VISIBILITY_LABEL } from "@artkeep/contract";
+import type { ShareLink, Visibility } from "@artkeep/contract/types";
 import { ArtkeepClient } from "../api.ts";
-import { shareUrl } from "../artifacts.ts";
+import { artifactUrl, shareUrl } from "../artifacts.ts";
 import { resolveAuth } from "../config.ts";
 import { CliError } from "../errors.ts";
 import { JSON_FLAG, JSON_HELP, addConnectionOptions, overridesOf, settingsOf, wantsJson } from "../program.ts";
@@ -125,6 +126,31 @@ export function addShareCommands(program: Command): void {
     }
     out(`已经撤回 ${result.length} 条分享链接：`);
     for (const item of result) out(`  ${item.url}`);
+  });
+
+  addConnectionOptions(
+    program
+      .command("visibility")
+      .argument("<id>", "工件 ID")
+      .argument("<范围>", "可见范围：private（仅自己可见）或 team（在团队中开放）")
+      .description("调整工件在团队内的可见范围。只有创建者和管理员能调整")
+      .option(JSON_FLAG, JSON_HELP),
+  ).action(async (id: string, target: string, _options: unknown, command: Command) => {
+    const normalized = target.trim().toLowerCase();
+    if (!(VISIBILITIES as readonly string[]).includes(normalized)) {
+      throw new InvalidArgumentError(`可见范围只能是 ${VISIBILITIES.join(" 或 ")}`);
+    }
+    const visibility = normalized as Visibility;
+    const auth = resolveAuth(overridesOf(command));
+    const client = new ArtkeepClient(auth);
+    const artifact = await client.setVisibility(id, visibility);
+    const url = artifactUrl(auth.server, artifact.id);
+    if (wantsJson(command)) {
+      printJson({ id: artifact.id, title: artifact.title, visibility: artifact.visibility, url });
+      return;
+    }
+    out(`「${artifact.title}」已设为「${VISIBILITY_LABEL[artifact.visibility]}」`);
+    out(renderFields([["链接", url]]));
   });
 
   addConnectionOptions(

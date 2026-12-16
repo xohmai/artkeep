@@ -18,7 +18,7 @@ import type { Artifact, ArtifactDetail, ArtifactFile, ArtifactVersion } from "@/
 import { useDownloadProgress } from "@/lib/download";
 import { basename, formatBytes, formatDate, formatRelativeTime } from "@/lib/utils";
 import { KindIcon } from "@/components/kind-icon";
-import { Dot, SourceTag, TagChip, UserAvatar, VersionBadge } from "@/components/bits";
+import { Dot, SourceTag, TagChip, UserAvatar, VersionBadge, VisibilityBadge } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -73,8 +73,10 @@ export function ArtifactHeader({
 }: ArtifactHeaderProps) {
   const isLatest = version.number === latest.number;
   const me = useCurrentUser();
-  // 只有发布人和管理员能删除
-  const canDelete = me?.role === "admin" || me?.id === artifact.createdById;
+  // 只有发布人和管理员能删除或修改可见范围
+  const canManage = me?.role === "admin" || me?.id === artifact.createdById;
+  const canDelete = canManage;
+  const foreignPrivate = artifact.visibility === "private" && Boolean(me && me.id !== artifact.createdById);
   const main = version.files.find((item) => item.path === version.mainPath) ?? version.files[0];
   const fileDownload = useDownloadProgress(file?.id);
   const mainDownload = useDownloadProgress(main?.id);
@@ -143,6 +145,19 @@ export function ArtifactHeader({
               <span>{author?.name ?? "未知"}</span>
               <SourceTag source={version.source} />
             </span>
+            <Dot className="hidden sm:inline-block" />
+            {canManage ? (
+              <button
+                type="button"
+                onClick={onShare}
+                title="点击调整可见范围或管理分享"
+                className="rounded outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring/60"
+              >
+                <VisibilityBadge visibility={artifact.visibility} foreignPrivate={foreignPrivate} size="sm" />
+              </button>
+            ) : (
+              <VisibilityBadge visibility={artifact.visibility} foreignPrivate={foreignPrivate} size="sm" />
+            )}
             <Dot className="hidden sm:inline-block" />
             <span className="tnum" title={formatDate(version.createdAt)}>
               {formatRelativeTime(version.createdAt)}发布

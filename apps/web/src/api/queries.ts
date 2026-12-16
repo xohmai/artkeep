@@ -11,6 +11,7 @@ import type {
   Role,
   SiteSettings,
   UserStatus,
+  Visibility,
 } from "@/lib/types";
 import { api } from "./index";
 import { toListParams, type LibrarySearch } from "@/lib/library-search";
@@ -21,7 +22,7 @@ export type { PreviewTarget, SharedAccess } from "@/lib/content";
 export const PAGE_SIZE = 24;
 
 export const queryKeys = {
-  meta: ["meta"] as const,
+  meta: (includeAll = false) => ["meta", includeAll ? "all" : "default"] as const,
   authOptions: ["auth-options"] as const,
   library: (search: LibrarySearch) => ["artifacts", search] as const,
   artifact: (id: string) => ["artifact", id.toLowerCase()] as const,
@@ -53,8 +54,8 @@ export function createQueryClient(): QueryClient {
   });
 }
 
-export function useLibraryMeta() {
-  return useQuery({ queryKey: queryKeys.meta, queryFn: () => api.getMeta(), staleTime: 60_000 });
+export function useLibraryMeta(includeAll = false) {
+  return useQuery({ queryKey: queryKeys.meta(includeAll), queryFn: () => api.getMeta(includeAll), staleTime: 60_000 });
 }
 
 export function useLibrary(search: LibrarySearch) {
@@ -141,6 +142,14 @@ export function useAppendVersion() {
   return useMutation({
     mutationFn: (vars: AppendVars) => api.appendVersion(vars.artifactId, vars.input, vars.onProgress, vars.signal),
     onSuccess: (data) => invalidate(data.id),
+  });
+}
+
+export function useUpdateVisibility(artifactId: string) {
+  const invalidate = useInvalidateArtifact();
+  return useMutation({
+    mutationFn: (visibility: Visibility) => api.updateArtifactVisibility(artifactId, visibility),
+    onSuccess: () => invalidate(artifactId),
   });
 }
 
@@ -262,8 +271,8 @@ export function useUpdateSettings() {
     mutationFn: (patch: Partial<SiteSettings>) => api.updateSettings(patch),
     onSuccess: (settings) => {
       queryClient.setQueryData(queryKeys.settings, settings);
-      // 上传限制跟着设置走
-      void queryClient.invalidateQueries({ queryKey: queryKeys.meta });
+      // 上传限制和默认可见范围跟着设置走
+      void queryClient.invalidateQueries({ queryKey: ["meta"] });
     },
   });
 }

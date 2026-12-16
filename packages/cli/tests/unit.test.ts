@@ -60,6 +60,7 @@ const detail: ArtifactDetail = {
     description: "",
     tags: [],
     projectId: null,
+    visibility: "private",
     createdById: "u1",
     createdAt: 0,
     updatedAt: 0,

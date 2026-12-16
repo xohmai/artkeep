@@ -1,7 +1,7 @@
-/* 站点设置：公开注册开关和上传限制。存在 settings 表里，一行一项。 */
+/* 站点设置：公开注册开关、默认可见范围和上传限制。存在 settings 表里，一行一项。 */
 
-import { ApiError, DEFAULT_LIMITS, formatBytes } from "@artkeep/contract";
-import type { Limits, SiteSettings } from "@artkeep/contract/types";
+import { ApiError, DEFAULT_LIMITS, DEFAULT_VISIBILITY, VISIBILITIES, VISIBILITY_LABEL, formatBytes } from "@artkeep/contract";
+import type { Limits, SiteSettings, Visibility } from "@artkeep/contract/types";
 import { eq } from "drizzle-orm";
 import { settings } from "../db/schema.ts";
 import type { Executor } from "../db/index.ts";
@@ -9,6 +9,7 @@ import { recordAudit } from "./audit.ts";
 import { bad } from "../lib/validate.ts";
 
 const KEY_SIGNUP = "public_signup";
+const KEY_DEFAULT_VISIBILITY = "default_visibility";
 const KEY_LIMITS = "limits";
 const LIMIT_FIELDS = ["maxFileSize", "maxVersionSize", "maxFilesPerVersion"] as const;
 const LIMIT_LABEL: Record<keyof Limits, string> = {
@@ -39,10 +40,16 @@ function isLimits(value: unknown): value is Limits {
 const formatLimit = (field: keyof Limits, value: number) =>
   field === "maxFilesPerVersion" ? `${value} 个文件` : formatBytes(value);
 
+function isVisibility(value: unknown): value is Visibility {
+  return typeof value === "string" && (VISIBILITIES as readonly string[]).includes(value);
+}
+
 export function getSettings(db: Executor): SiteSettings {
   const saved = read(db, KEY_LIMITS);
+  const savedVisibility = read(db, KEY_DEFAULT_VISIBILITY);
   return {
     publicSignup: read(db, KEY_SIGNUP) === true,
+    defaultVisibility: isVisibility(savedVisibility) ? savedVisibility : DEFAULT_VISIBILITY,
     limits: isLimits(saved) ? saved : { ...DEFAULT_LIMITS },
   };
 }
@@ -51,9 +58,10 @@ export function getLimits(db: Executor): Limits {
   return getSettings(db).limits;
 }
 
-/** 第一次启动时写入默认值：公开注册关着（第一个账号注册后自动如此），限制用文档里的默认数 */
+/** 第一次启动时写入默认值：公开注册关着（第一个账号注册后自动如此），默认仅自己可见，限制用文档里的默认数 */
 export function initSettings(db: Executor): void {
   db.insert(settings).values({ key: KEY_SIGNUP, value: false }).onConflictDoNothing().run();
+  db.insert(settings).values({ key: KEY_DEFAULT_VISIBILITY, value: DEFAULT_VISIBILITY }).onConflictDoNothing().run();
   db.insert(settings).values({ key: KEY_LIMITS, value: { ...DEFAULT_LIMITS } }).onConflictDoNothing().run();
 }
 
@@ -71,6 +79,18 @@ export function updateSettings(db: Executor, at: number, adminId: string, patch:
         tx.update(settings).set({ value: body.publicSignup }).where(eq(settings.key, KEY_SIGNUP)).run();
         publicSignup = body.publicSignup;
         changes.push(publicSignup ? "打开了公开注册" : "关闭了公开注册");
+      }
+    }
+    let defaultVisibility = current.defaultVisibility;
+    if (body.defaultVisibility !== undefined) {
+      if (!isVisibility(body.defaultVisibility)) throw bad("默认可见范围的值不对");
+      if (body.defaultVisibility !== current.defaultVisibility) {
+        tx.insert(settings)
+          .values({ key: KEY_DEFAULT_VISIBILITY, value: body.defaultVisibility })
+          .onConflictDoUpdate({ target: settings.key, set: { value: body.defaultVisibility } })
+          .run();
+        changes.push(`默认可见范围 ${VISIBILITY_LABEL[current.defaultVisibility]} → ${VISIBILITY_LABEL[body.defaultVisibility]}`);
+        defaultVisibility = body.defaultVisibility;
       }
     }
     let limits = current.limits;
@@ -102,6 +122,6 @@ export function updateSettings(db: Executor, at: number, adminId: string, patch:
     if (changes.length > 0) {
       recordAudit(tx, at, { userId: adminId, action: "settings", title: "系统设置", detail: changes.join("；") });
     }
-    return { publicSignup, limits };
+    return { publicSignup, defaultVisibility, limits };
   });
 }

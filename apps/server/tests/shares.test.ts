@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { shares } from "../src/db/schema.ts";
 import { DAY, HOUR, TestClient, addMember, makeKeyClient, publish, signUpAdmin, startServer, type TestServer } from "./helpers.ts";
 
-const META = { title: "季度总结", description: "给同事看的", tags: [] };
+const META = { title: "季度总结", description: "给同事看的", tags: [], visibility: "team" };
 
 describe("分享", () => {
   let server: TestServer;
@@ -287,5 +287,27 @@ describe("分享", () => {
     const gone = await open(share.token);
     assert.equal(gone.status, 404);
     assert.equal(gone.json().error.code, "not_found");
+  });
+
+  it("仅自己可见的工件依然允许创建者建公开分享链接，非创建者无权建链或撤回", async () => {
+    const other = await addMember(server, admin, "wangwu");
+    const priv = (await publish(member, { meta: { title: "私密报告", tags: [] }, files: { "a.md": "secret" } })).json();
+    assert.equal(priv.visibility, "private");
+
+    // 其他成员不能给私密工件建分享链接
+    assert.equal((await createShare(other, { expiresDays: 7, allowDownload: true }, priv.id)).status, 403);
+
+    // 创建者可以建外链，外部访客免登录能正常访问
+    const created = await createShare(member, { expiresDays: 7, allowDownload: true }, priv.id);
+    assert.equal(created.status, 200, created.text);
+    const share = created.json();
+    const visited = await open(share.token);
+    assert.equal(visited.status, 200, visited.text);
+    assert.equal(visited.json().artifact.title, "私密报告");
+
+    // 其他成员不能撤回私密工件的分享链接，管理员和创建者可以
+    assert.equal((await other.delete(`/api/artifacts/${priv.id}/shares/${share.id}`)).status, 403);
+    assert.equal((await admin.delete(`/api/artifacts/${priv.id}/shares/${share.id}`)).status, 200);
+    assert.equal((await open(share.token)).status, 410);
   });
 });

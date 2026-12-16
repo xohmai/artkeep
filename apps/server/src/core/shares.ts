@@ -7,7 +7,7 @@ import { artifacts, files, shares, users, versions } from "../db/schema.ts";
 import type { ArtifactRow, FileRow, ShareRow, VersionRow } from "../db/schema.ts";
 import { now, type AppContext } from "./context.ts";
 import { recordAudit } from "./audit.ts";
-import { requireScope } from "./policy.ts";
+import { assertCanViewArtifact, requireScope } from "./policy.ts";
 import { toShare } from "./serialize.ts";
 import type { Actor } from "./auth.ts";
 import { hashPassword, verifyPassword } from "./password.ts";
@@ -90,6 +90,7 @@ export async function createShare(ctx: AppContext, actor: Actor, artifactId: str
     const at = now(ctx);
     const artifact = findArtifact(tx, artifactId.trim().toLowerCase());
     if (!artifact) throw new ApiError(404, "工件不存在或已被删除", "not_found");
+    assertCanViewArtifact(actor, artifact);
     const share: ShareRow = {
       id: `${artifact.id}-s${randomId(8)}`,
       artifactId: artifact.id,
@@ -121,6 +122,7 @@ export function revokeShare(ctx: AppContext, actor: Actor, artifactId: string, s
   return ctx.db.transaction((tx) => {
     const artifact = findArtifact(tx, artifactId.trim().toLowerCase());
     if (!artifact) throw new ApiError(404, "工件不存在或已被删除", "not_found");
+    assertCanViewArtifact(actor, artifact);
     const share = tx.select().from(shares).where(and(eq(shares.id, shareId), eq(shares.artifactId, artifact.id))).get();
     if (!share) throw new ApiError(404, "分享链接不存在", "not_found");
     const at = now(ctx);
@@ -182,6 +184,7 @@ export async function visitShare(ctx: AppContext, token: string, access: ShareAc
     description: artifact.description,
     tags: [...artifact.tags],
     projectId: artifact.projectId,
+    visibility: artifact.visibility,
     createdById: artifact.createdById,
     createdAt: artifact.createdAt,
     updatedAt: artifact.updatedAt,

@@ -2,7 +2,7 @@
 
 import fs from "node:fs";
 import { formatBytes } from "@artkeep/contract";
-import type { Artifact, ArtifactVersion } from "@artkeep/contract/types";
+import type { Artifact, ArtifactVersion, Visibility } from "@artkeep/contract/types";
 import type { ArtkeepClient } from "./api.ts";
 import { looksLikeArtifactId } from "./artifacts.ts";
 import { CliError } from "./errors.ts";
@@ -16,6 +16,8 @@ export interface PublishOptions {
   tags?: string[];
   /** 归入哪个项目。不写的话，在 git 仓库里就用仓库所在的目录名 */
   project?: string;
+  /** 可见范围：private（仅自己可见）或 team（团队可见）。不写按站点默认设置 */
+  visibility?: Visibility;
   mainPath?: string;
   message?: string;
   /** 追加版本时可以带上：线上的版本比它新就拒绝 */
@@ -74,7 +76,10 @@ export async function publishPaths(
   const common = { title: options.title?.trim() || defaultTitleFor(paths[0]), mainPath: options.mainPath, message: options.message, source: options.source };
   const artifact = appendId
     ? await client.appendVersion(appendId, { ...common, baseline: options.baseline }, uploads)
-    : await client.publish({ ...common, description: options.description, tags: options.tags, projectName: project }, uploads);
+    : await client.publish(
+        { ...common, description: options.description, tags: options.tags, projectName: project, visibility: options.visibility },
+        uploads,
+      );
   const version = artifact.versions[artifact.versions.length - 1];
   return { artifact, version, size: version.files.reduce((sum, file) => sum + file.size, 0), appended: appendId !== "" };
 }
