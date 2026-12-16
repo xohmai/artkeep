@@ -38,9 +38,9 @@ docker run -d --name artkeep -p 8787:8787 -v artkeep-data:/data artkeep
 | `ARTKEEP_SECRET` | 自动生成 | 64 位十六进制签名密钥；不设时自动生成并保存在数据目录中。 |
 | `ARTKEEP_QUOTA_BYTES` | 磁盘容量 | 管理后台展示用的存储配额（仅作展示，不拦截上传）。 |
 
-## 接入本机与 Agent（CLI + MCP）
+## 接入本机与 Agent（Skill / CLI / MCP）
 
-命令行与本地 MCP 服务在同一个 npm 包里，需要 **Node.js >= 24**：
+命令行与本地 MCP 服务在同一个 npm 包里，需要 **Node.js >= 22**（若本机未安装 Node.js，可直接使用下方 Agent Skill 自带的零依赖 Python 3 兜底脚本）：
 
 ```bash
 npm install -g artkeep
@@ -58,18 +58,30 @@ artkeep login --server https://artkeep.example.com --token <API密钥>
 
 ```bash
 artkeep publish report.pdf --title "Q1 报告" --tag 销售            # 新建工件（默认仅自己可见，加 --team 对团队开放）
-artkeep publish <id> dist/ --message "更新图表"                    # 追加版本
+artkeep publish <id> dist/ --baseline 1 --message "更新图表"       # 追加版本（带基线防覆盖）
 artkeep visibility <id> team                                       # 在团队中开放（或改为 private）
 artkeep list --tag 销售                                            # 搜索与筛选（支持 --visibility、管理员可用 --all）
-artkeep get <id> --path data.csv --out ./data.csv                  # 读取或下载
+artkeep get <id> --path data.csv --out ./data.csv                  # 读取或下载（不传 --path 时 --json 同时带评论）
+artkeep comment <id> "已按新口径重算"                                # 查看或发表评论（不传内容即列出评论）
 artkeep share <id> --days 7                                        # 创建分享链接
 ```
 
 所有命令均支持 `--json`。发布目录时保留相对路径，自动跳过 `.git`、`node_modules` 和 `.env`（保留 `.env.example`）。运行 `artkeep --help` 查看完整参数。
 
-### MCP 服务
+### 方式一：通过 Agent Skill 接入（推荐 Coding Agent，无需配置 MCP）
 
-`artkeep mcp` 是本地 stdio MCP 服务，文件直接从磁盘上传，内容不经过模型上下文：
+对于自带终端的 Coding Agent（如 Claude Code、Codex、Cursor、Antigravity），直接安装 Skill 即可——无需维护常驻 MCP 进程、不占每轮工具上下文，也不受 MCP 目录边界限制：
+
+```bash
+npx skills add xohmai/artkeep
+```
+
+- **本机已装 CLI**：Skill 自动使用 `artkeep` CLI（`--json`）完成发布、读取、评论、分享和下载。
+- **本机未装 Node.js / CLI**：Skill 自带零依赖 Python 3 脚本（`skills/artkeep/scripts/artkeep_api.py`），只需在管理后台生成 API 密钥并配置 `ARTKEEP_SERVER`、`ARTKEEP_TOKEN`（或运行一次脚本的 `login` 写入 `~/.artkeep`）即可直接调 HTTP API 使用。
+
+### 方式二：通过 MCP 接入（适合无终端客户端）
+
+适合 Claude Desktop 等无终端环境或需要按工具粒度审批的场景。`artkeep mcp` 是本地 stdio MCP 服务，文件直接从磁盘上传，内容不经过模型上下文：
 
 ```json
 {
@@ -84,14 +96,6 @@ artkeep share <id> --days 7                                        # 创建分�
 
 - **9 个工具**：`publish_artifact`、`list_artifacts`、`read_artifact`、`open_artifact`、`set_artifact_visibility`、`share_artifact`、`delete_artifact`、`comment_list`、`comment_create`。
 - **目录权限边界**：默认仅允许发布 MCP 进程启动目录内的文件。在全局配置（如 Claude Desktop、Cursor、Antigravity）中跨项目使用时，可设置 `env.ARTKEEP_MCP_ROOT` 指定统一的工作根目录（或设置 `env.ARTKEEP_MCP_ALLOW_ANY: "1"` 解除限制）。相对路径按该根目录而非会话当前目录解析，调用 `publish_artifact` 时优先传绝对路径。
-
-### Agent Skill
-
-让 Agent 知道何时发布、如何追加版本与交接工件：
-
-```bash
-npx skills add xohmai/artkeep
-```
 
 ## 源码开发
 

@@ -38,9 +38,9 @@ All variables are optional and fall back to sensible defaults:
 | `ARTKEEP_SECRET` | auto-generated | 64-char hex signing secret (persisted in the data directory if unset). |
 | `ARTKEEP_QUOTA_BYTES` | disk capacity | Storage quota shown in admin settings (display only; does not block uploads). |
 
-## CLI & Agent Setup
+## CLI & Agent Setup (Skill / CLI / MCP)
 
-The CLI and local MCP server ship in one package (requires **Node.js >= 24**):
+The CLI and local MCP server ship in one package (requires **Node.js >= 22**; if Node.js is not installed locally, the Agent Skill includes a zero-dependency Python 3 fallback script):
 
 ```bash
 npm install -g artkeep
@@ -58,18 +58,30 @@ Credentials are stored in `~/.artkeep` (mode `0600`), or can be provided via `AR
 
 ```bash
 artkeep publish report.pdf --title "Q1 Report" --tag sales          # New artifact (add --team to open to team)
-artkeep publish <id> dist/ --message "Updated charts"               # Append version
+artkeep publish <id> dist/ --baseline 1 --message "Updated charts"  # Append version with optimistic lock
 artkeep visibility <id> team                                        # Open to team (or set private)
 artkeep list --tag sales                                            # Search & filter (--visibility, admin --all)
-artkeep get <id> --path data.csv --out ./data.csv                   # Read or download
+artkeep get <id> --path data.csv --out ./data.csv                   # Read or download (get --json includes comments)
+artkeep comment <id> "Recalculated with new rules"                  # List or post comments
 artkeep share <id> --days 7                                         # Public share link
 ```
 
 Every command supports `--json`. Directory uploads preserve relative paths and automatically skip `.git`, `node_modules`, and `.env` (`.env.example` is kept). Run `artkeep --help` for all commands and flags.
 
-### MCP Server
+### Option 1: Agent Skill (Recommended for Coding Agents, No MCP Required)
 
-`artkeep mcp` runs a local stdio MCP server that reads files directly from disk without passing file bytes through the model:
+For terminal-capable coding agents (Claude Code, Codex, Cursor, Antigravity), install the Skill directly—no persistent MCP process, minimal context overhead, and no MCP root-path restrictions:
+
+```bash
+npx skills add xohmai/artkeep
+```
+
+- **With `artkeep` CLI installed**: The skill uses `artkeep` (`--json`) directly from the current working directory.
+- **Without Node.js / CLI**: The skill bundles a zero-dependency Python 3 fallback (`skills/artkeep/scripts/artkeep_api.py`). Create an API key in Admin Settings and set `ARTKEEP_SERVER` + `ARTKEEP_TOKEN` (or save once to `~/.artkeep` via the script's `login` command).
+
+### Option 2: MCP Server (For Non-Terminal Clients)
+
+Ideal for clients without shell access (e.g. Claude Desktop) or environments requiring per-tool approval. `artkeep mcp` runs a local stdio MCP server that reads files directly from disk without passing file bytes through the model:
 
 ```json
 {
@@ -84,14 +96,6 @@ Every command supports `--json`. Directory uploads preserve relative paths and a
 
 - **9 tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `set_artifact_visibility`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
 - **Directory boundary**: By default, `publish_artifact` can only read files inside the MCP server's working directory. For global MCP configs (e.g. Claude Desktop, Cursor, Antigravity), set `env.ARTKEEP_MCP_ROOT` to a shared workspace root (or `env.ARTKEEP_MCP_ALLOW_ANY: "1"` to disable the restriction). Relative paths resolve against `ARTKEEP_MCP_ROOT` (not the agent's session cwd), so prefer passing absolute paths.
-
-### Agent Skill
-
-Teach agents when and how to publish, version, and hand off artifacts:
-
-```bash
-npx skills add xohmai/artkeep
-```
 
 ## Development
 

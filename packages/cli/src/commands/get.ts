@@ -13,6 +13,7 @@ import { CliError } from "../errors.ts";
 import { safeResolveInside } from "../files.ts";
 import { JSON_FLAG, JSON_HELP, addConnectionOptions, overridesOf, settingsOf, wantsJson } from "../program.ts";
 import { clip, formatTime, indent, out, printJson, renderFields, renderTable } from "../output.ts";
+import { formatCommentJson, sortCommentsChronologically } from "./comment.ts";
 
 /** 直接打印到终端的文件上限。再大的文件下载下来看更合适 */
 const PRINT_LIMIT = 5 * 1024 * 1024;
@@ -132,6 +133,7 @@ export function addGetCommand(program: Command): void {
         updatedAt: artifact.updatedAt,
         url,
         commentCount: detail.comments.length,
+        comments: sortCommentsChronologically(detail.comments).map((item) => formatCommentJson(detail, item)),
         versions: artifact.versions.map((item) => versionJson(detail, item)),
         files: version.files.map((item) => ({ path: item.path, size: item.size, kind: item.kind })),
       });

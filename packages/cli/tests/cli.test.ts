@@ -480,6 +480,70 @@ describe("命令行", () => {
     await site.cli(["delete", team.id, "--yes"]);
   });
 
+  /* ---------- 评论与基线锁 ---------- */
+
+  it("comment 查看和发表评论，get --json 同时带上评论", async () => {
+    const empty = await site.cli(["comment", reportId]);
+    assert.equal(empty.code, 0, empty.stderr);
+    assert.match(empty.stdout, /还没有评论/);
+
+    const first = json(await site.cli(["comment", reportId, "口径改成按合同到期日", "--json"]));
+    assert.equal(first.versionNumber, 2);
+    assert.equal(first.byAgent, true);
+    assert.equal(first.body, "口径改成按合同到期日");
+
+    const second = await site.cli(["comment", reportId, "第一版留档说明", "-v", "1"]);
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stdout, /已在 v1 发表评论/);
+
+    const listed = json(await site.cli(["comment", reportId, "--json"]));
+    assert.equal(listed.id, reportId);
+    assert.equal(listed.latestVersion, 2);
+    assert.deepEqual(
+      listed.comments.map((item: { versionNumber: number; body: string }) => [item.versionNumber, item.body]),
+      [
+        [2, "口径改成按合同到期日"],
+        [1, "第一版留档说明"],
+      ],
+    );
+
+    const onlyV1 = json(await site.cli(["comment", reportId, "-v", "1", "--json"]));
+    assert.equal(onlyV1.comments.length, 1);
+    assert.equal(onlyV1.comments[0].body, "第一版留档说明");
+
+    const textList = await site.cli(["comment", reportId]);
+    assert.equal(textList.code, 0, textList.stderr);
+    assert.match(textList.stdout, /共 2 条/);
+    assert.match(textList.stdout, /v2 · 王小明（Agent）/);
+    assert.match(textList.stdout, /口径改成按合同到期日/);
+
+    const detail = json(await site.cli(["get", reportId, "--json"]));
+    assert.equal(detail.commentCount, 2);
+    assert.equal(detail.comments.length, 2);
+    assert.equal(detail.comments[0].body, "口径改成按合同到期日");
+  });
+
+  it("publish --baseline 基线落后时拒绝覆盖，匹配时正常追加", async () => {
+    const file = path.join(site.dir, "baseline.txt");
+    fs.writeFileSync(file, "v1\n");
+    const created = json(await site.cli(["publish", file, "--title", "基线测试", "--json"]));
+    assert.equal(created.version, 1);
+
+    fs.writeFileSync(file, "v2\n");
+    const v2 = json(await site.cli(["publish", created.id, file, "--baseline", "1", "--message", "第二版", "--json"]));
+    assert.equal(v2.version, 2);
+
+    fs.writeFileSync(file, "v3-stale\n");
+    const stale = await site.cli(["publish", created.id, file, "--baseline", "1", "--message", "过期基线"]);
+    assert.equal(stale.code, 1);
+    assert.match(stale.stderr, /v2/);
+
+    const v3 = json(await site.cli(["publish", created.id, file, "--baseline", "2", "--message", "第三版", "--json"]));
+    assert.equal(v3.version, 3);
+
+    await site.cli(["delete", created.id, "--yes"]);
+  });
+
   /* ---------- 删除 ---------- */
 
   it("删除前要确认：不是终端又没写 --yes 就拒绝，工件还在", async () => {

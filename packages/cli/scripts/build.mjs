@@ -9,7 +9,7 @@ await build({
   bundle: true,
   platform: "node",
   format: "esm",
-  target: "node24",
+  target: "node22",
   external: ["@modelcontextprotocol/sdk", "zod", "commander"],
   logLevel: "info",
 });

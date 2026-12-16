@@ -6,10 +6,20 @@ import { Badge } from "@/components/ui/badge";
 import { FILE_KINDS } from "@/lib/file-kind";
 import { cn } from "@/lib/utils";
 
-/** 版本号：等宽字体的铜琥珀色小标签 */
-export function VersionBadge({ n, className, size = "default" }: { n: number; className?: string; size?: "sm" | "default" }) {
+/** 版本号：等宽字体小标签，默认铜琥珀色，muted 时用柔和中性色 */
+export function VersionBadge({
+  n,
+  muted,
+  className,
+  size = "default",
+}: {
+  n: number;
+  muted?: boolean;
+  className?: string;
+  size?: "sm" | "default";
+}) {
   return (
-    <Badge variant="copper" className={cn("font-mono", size === "sm" && "px-1.5 text-[11px] leading-[18px]", className)}>
+    <Badge variant={muted ? "outline" : "copper"} className={cn("font-mono", size === "sm" && "px-1.5 text-[11px] leading-[18px]", className)}>
       v{n}
     </Badge>
   );

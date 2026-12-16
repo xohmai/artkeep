@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Bot, MessageSquare, PanelRightClose, Trash2 } from "lucide-react";
 import type { ArtifactDetail } from "@/lib/types";
 import { toast } from "sonner";
@@ -21,27 +21,16 @@ interface CommentsPanelProps {
   onCollapse?: () => void;
 }
 
-type Filter = "all" | "current";
-
-/** 评论：针对具体版本留言，agent 写入的评论会标出来。 */
+/** 评论：展示全部版本的评论，每条标出对应版本号并支持点击跳转；agent 写入的评论会标出来。 */
 export function CommentsPanel({ detail, viewedNumber, onJumpVersion, onCollapse }: CommentsPanelProps) {
   const me = useCurrentUser();
   const add = useAddComment(detail.artifact.id);
   const remove = useDeleteComment(detail.artifact.id);
-  const [filter, setFilter] = useState<Filter>("all");
   const [target, setTarget] = useState<number>(viewedNumber);
   const [body, setBody] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
-
-  const currentCount = useMemo(
-    () => detail.comments.filter((comment) => comment.versionNumber === viewedNumber).length,
-    [detail.comments, viewedNumber],
-  );
-  const comments = useMemo(
-    () => (filter === "current" ? detail.comments.filter((comment) => comment.versionNumber === viewedNumber) : detail.comments),
-    [detail.comments, filter, viewedNumber],
-  );
+  const comments = detail.comments;
 
   // 看的是哪个版本，新评论就针对哪个版本
   useEffect(() => setTarget(viewedNumber), [viewedNumber]);
@@ -62,7 +51,6 @@ export function CommentsPanel({ detail, viewedNumber, onJumpVersion, onCollapse 
         onSuccess: () => {
           setBody("");
           atBottom.current = true;
-          setFilter("all");
         },
         onError: (error: Error) => toast.error(error.message || "评论发表失败"),
       },
@@ -81,38 +69,13 @@ export function CommentsPanel({ detail, viewedNumber, onJumpVersion, onCollapse 
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
         <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
           评论
-          <span className="text-xs font-normal text-fg-4 tnum">{detail.comments.length}</span>
+          <span className="text-xs font-normal text-fg-4 tnum">{comments.length}</span>
         </h2>
-        <div className="flex items-center gap-1">
-          <div role="radiogroup" aria-label="评论范围" className="inline-flex rounded-md border border-line bg-ink-950/40 p-0.5">
-            {(
-              [
-                { id: "all", label: "全部版本", count: detail.comments.length },
-                { id: "current", label: `v${viewedNumber}`, count: currentCount },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={filter === option.id}
-                onClick={() => setFilter(option.id)}
-                className={cn(
-                  "h-6 rounded-[5px] px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
-                  filter === option.id ? "bg-ink-600 font-medium text-foreground" : "text-fg-3 hover:text-fg-2",
-                )}
-              >
-                {option.label}
-                <span className="ml-1 text-fg-4 tnum">{option.count}</span>
-              </button>
-            ))}
-          </div>
-          {onCollapse && (
-            <Button variant="ghost" size="icon-sm" className="size-7" aria-label="收起评论" title="收起评论" onClick={onCollapse}>
-              <PanelRightClose className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-        </div>
+        {onCollapse && (
+          <Button variant="ghost" size="icon-sm" className="size-7" aria-label="收起评论" title="收起评论" onClick={onCollapse}>
+            <PanelRightClose className="size-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
       <div
@@ -127,7 +90,7 @@ export function CommentsPanel({ detail, viewedNumber, onJumpVersion, onCollapse 
           <EmptyState
             compact
             icon={MessageSquare}
-            title={detail.comments.length === 0 ? "还没有评论" : `v${viewedNumber} 还没有评论`}
+            title="还没有评论"
             description="评论针对具体版本，其他成员和 agent 都能读到。比如告诉 agent 哪一页要改。"
           />
         ) : (
@@ -135,6 +98,7 @@ export function CommentsPanel({ detail, viewedNumber, onJumpVersion, onCollapse 
             {comments.map((comment) => {
               const author = detail.authors[comment.authorId];
               const mine = me?.id === comment.authorId || me?.role === "admin";
+              const isCurrent = comment.versionNumber === viewedNumber;
               return (
                 <li key={comment.id} className="group flex gap-3 animate-fade-in">
                   <Avatar size="sm" className={cn("mt-0.5 border border-copper-line/60", comment.byAgent && "border-info/30 bg-info/10")}>
@@ -154,9 +118,14 @@ export function CommentsPanel({ detail, viewedNumber, onJumpVersion, onCollapse 
                         type="button"
                         onClick={() => onJumpVersion(comment.versionNumber)}
                         className="rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                        title={`查看 v${comment.versionNumber}`}
+                        title={isCurrent ? `当前正在查看 v${comment.versionNumber}` : `切换到 v${comment.versionNumber}`}
                       >
-                        <VersionBadge n={comment.versionNumber} size="sm" />
+                        <VersionBadge
+                          n={comment.versionNumber}
+                          size="sm"
+                          muted={!isCurrent}
+                          className={!isCurrent ? "transition-colors hover:border-copper-line hover:text-fg-2" : undefined}
+                        />
                       </button>
                       <span className="tnum">{formatRelativeTime(comment.createdAt)}</span>
                       {mine && (

@@ -9,6 +9,7 @@ import { addPublishCommand } from "./commands/publish.ts";
 import { addListCommand } from "./commands/list.ts";
 import { addGetCommand } from "./commands/get.ts";
 import { addOpenCommand } from "./commands/open.ts";
+import { addCommentCommand } from "./commands/comment.ts";
 import { addShareCommands } from "./commands/share.ts";
 import { addMcpCommand } from "./commands/mcp.ts";
 
@@ -32,6 +33,7 @@ export function buildProgram(): Command {
   addListCommand(program);
   addGetCommand(program);
   addOpenCommand(program);
+  addCommentCommand(program);
   addShareCommands(program);
   addMcpCommand(program);
   return program;

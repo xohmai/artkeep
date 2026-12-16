@@ -10,6 +10,7 @@ import { CliError } from "../errors.ts";
 import { JSON_FLAG, JSON_HELP, addConnectionOptions, collect, overridesOf, settingsOf, wantsJson } from "../program.ts";
 import { publishPaths } from "../publish.ts";
 import { indent, out, printJson, renderFields } from "../output.ts";
+import { versionNumber } from "./get.ts";
 
 interface PublishOptions {
   title?: string;
@@ -18,6 +19,7 @@ interface PublishOptions {
   project?: string;
   main?: string;
   message?: string;
+  baseline?: number;
   team?: boolean;
   private?: boolean;
 }
@@ -37,6 +39,7 @@ export function addPublishCommand(program: Command): void {
       .option("--project <项目>", "归入哪个项目。不写的话，在 git 仓库里就用仓库所在的目录名")
       .option("--main <文件路径>", "默认打开的文件（版本内的相对路径）。不写由服务端挑")
       .option("--message <说明>", "这个版本的发布说明")
+      .option("--baseline <版本号>", "追加版本时的基线版本号，线上已有更新版本时拒绝覆盖", versionNumber)
       .option("--team", "在团队中开放，所有登录成员可见")
       .option("--private", "仅自己（和管理员）可见")
       .option(JSON_FLAG, JSON_HELP),
@@ -55,6 +58,7 @@ export function addPublishCommand(program: Command): void {
       visibility,
       mainPath: options.main,
       message: options.message,
+      baseline: options.baseline,
       source: "cli",
     });
     const url = artifactUrl(auth.server, artifact.id);
