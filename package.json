@@ -13,6 +13,6 @@
     "build": "pnpm --filter @artkeep/web build && pnpm --filter artkeep build",
     "start": "pnpm --filter @artkeep/server start",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @artkeep/server test && pnpm --filter artkeep test"
+    "test": "pnpm --filter @artkeep/server test && pnpm --filter @artkeep/web test && pnpm --filter artkeep test"
   }
 }

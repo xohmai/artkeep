@@ -52,8 +52,10 @@ export interface ArtifactFile {
   size: number;
   kind: FileKind;
   contentType: string;
-  /** 文件内容的标识，取内容时用它；没有可取的内容时为 null */
+  /** 取文件内容时使用的标识，跨版本可能不同。没有可取的内容时为 null */
   contentId: string | null;
+  /** 版本对比使用的 SHA-256 摘要。旧服务端、公开分享和模拟数据可省略 */
+  sha256?: string;
 }
 
 export interface ArtifactVersion {

@@ -16,7 +16,14 @@ export interface DiffSummary {
   unchanged: number;
 }
 
-/** 文件级对比：按路径配对，路径相同但大小或内容标识不同就算修改。 */
+function sameContent(before: ArtifactFile, after: ArtifactFile): boolean {
+  if (before.size !== after.size) return false;
+  // 每次上传都会生成新的文件 ID。仅在旧响应或模拟数据缺少摘要时沿用原有判断。
+  if (before.sha256 && after.sha256) return before.sha256 === after.sha256;
+  return before.contentId === after.contentId;
+}
+
+/** 文件级对比：按路径配对，再比较文件内容。 */
 export function diffVersions(from: ArtifactVersion | null, to: ArtifactVersion): FileChange[] {
   const before = new Map((from?.files ?? []).map((file) => [file.path, file]));
   const after = new Map(to.files.map((file) => [file.path, file]));
@@ -27,7 +34,7 @@ export function diffVersions(from: ArtifactVersion | null, to: ArtifactVersion):
     let status: ChangeStatus = "unchanged";
     if (b && !a) status = "removed";
     else if (!b && a) status = "added";
-    else if (b && a && (b.size !== a.size || b.contentId !== a.contentId)) status = "modified";
+    else if (b && a && !sameContent(b, a)) status = "modified";
     return { path, status, before: b, after: a };
   });
 }

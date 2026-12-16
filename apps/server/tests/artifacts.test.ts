@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -120,6 +121,31 @@ describe("工件", () => {
   });
 
   /* ---------- 追加版本 ---------- */
+
+  it("重复上传同一文件时摘要稳定，各版本仍按独立的 contentId 取内容", async () => {
+    const path = "examples/first.json";
+    const body = '{"page":1}';
+    const initial = await publish(admin, { meta: META, files: { [path]: body } });
+    assert.equal(initial.status, 200, initial.text);
+    const first = initial.json();
+    const digest = createHash("sha256").update(body).digest("hex");
+    assert.equal(first.versions[0].files[0].sha256, digest);
+
+    const next = await publish(admin, { meta: { baseline: 1 }, files: { [path]: body } }, first.id);
+    assert.equal(next.status, 200, next.text);
+    assert.equal(next.json().versions[1].files[0].sha256, digest);
+    const detail = await admin.get(`/api/artifacts/${first.id}`);
+    const [v1, v2] = detail.json().artifact.versions;
+    assert.notEqual(v1.files[0].contentId, v2.files[0].contentId);
+    for (const version of [v1, v2]) {
+      const file = version.files[0];
+      assert.equal(file.sha256, digest);
+      assert.equal(file.contentId, file.id);
+      const response = await admin.get(`/api/files/${file.contentId}/content`);
+      assert.equal(response.status, 200, response.text);
+      assert.equal(response.text, body);
+    }
+  });
 
   it("追加版本：带基线时线上版本必须对得上", async () => {
     const first = (await publish(admin, { meta: { ...META, visibility: "team" }, files: { "README.md": "v1\n" } })).json();

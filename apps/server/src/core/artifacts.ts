@@ -175,7 +175,15 @@ function requireArtifact(db: Executor, id: string): ArtifactRow {
 /* ---------- 行转成接口返回的结构 ---------- */
 
 function toArtifactFile(row: FileRow): ArtifactFile {
-  return { id: row.id, path: row.path, size: row.size, kind: row.kind, contentType: row.contentType, contentId: row.id };
+  return {
+    id: row.id,
+    path: row.path,
+    size: row.size,
+    kind: row.kind,
+    contentType: row.contentType,
+    contentId: row.id,
+    sha256: row.sha256,
+  };
 }
 
 function toArtifactVersion(version: VersionRow, fileRows: FileRow[]): ArtifactVersion {

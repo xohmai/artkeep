@@ -119,7 +119,7 @@ export function CompareDialog({ open, onOpenChange, artifact }: CompareDialogPro
                 <th scope="col" className="py-2 pr-3 text-left font-medium">
                   文件
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
+                <th scope="col" className="w-20 whitespace-nowrap py-2 pr-3 text-right font-medium sm:w-px">
                   大小
                 </th>
               </tr>
@@ -132,10 +132,10 @@ export function CompareDialog({ open, onOpenChange, artifact }: CompareDialogPro
                     <td className={cn("py-2 pr-2 pl-3 font-mono text-xs", meta.className)}>
                       {meta.sign} {meta.label}
                     </td>
-                    <td className="max-w-0 truncate py-2 pr-3 font-mono text-xs" title={change.path}>
+                    <td className="py-2 pr-3 font-mono text-xs [overflow-wrap:anywhere]" title={change.path}>
                       {change.path}
                     </td>
-                    <td className="py-2 pr-3 text-right text-xs tnum">
+                    <td className="py-2 pr-3 text-right text-xs tnum sm:whitespace-nowrap">
                       {change.before && change.after && change.before.size !== change.after.size
                         ? `${formatBytes(change.before.size)} → ${formatBytes(change.after.size)}`
                         : formatBytes((change.after ?? change.before)?.size ?? NaN)}

@@ -101,7 +101,7 @@ export function MembersPage() {
         title="成员"
         description={
           summary
-            ? `共 ${summary.total} 位成员，${summary.admins} 位管理员${summary.disabled ? `，${summary.disabled} 位已停用` : ""}。登录成员都能查阅库里的全部工件。`
+            ? `共 ${summary.total} 位成员，${summary.admins} 位管理员${summary.disabled ? `，${summary.disabled} 位已停用` : ""}。登录成员可查阅自己的工件和团队开放的工件。管理员还可查看其他成员的私密工件。`
             : undefined
         }
         actions={

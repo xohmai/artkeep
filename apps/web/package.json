@@ -7,7 +7,8 @@
     "dev": "node scripts/copy-pdfjs-assets.mjs && vite",
     "build": "node scripts/copy-pdfjs-assets.mjs && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@artkeep/contract": "workspace:*",

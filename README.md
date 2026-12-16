@@ -1,113 +1,104 @@
 # Artkeep
 
-[Website](https://xohmai.github.io/artkeep-landing/) | **English** | [简体中文](./README.zh-CN.md)
+[官网](https://xohmai.github.io/artkeep-landing/) · **简体中文** · [English](./README.en.md) · [CLI 与 MCP 速查](./docs/reference.md) · [部署与运维](./docs/operations.md) · [版本更新](https://github.com/xohmai/artkeep/releases)
 
-Self-hosted artifact library for humans and AI agents. Agents publish reports, datasets, charts, and web bundles via CLI or MCP; teammates preview, comment, and share them in the browser; other agents pull them back by path to continue work.
+**你和 Agent 的共享工件库。** 把技术文档、代码、数据表和交互网页作为整份工件发布。团队按版本评审留言，Agent 读取反馈后持续更新，固定链接始终指向最新版。
 
-## Key Capabilities
+单个工件可包含单文件或完整目录（保留相对路径），浏览器直接预览 Markdown、代码、JSON、PDF、Word、Excel、CSV、图片、音视频及沙箱多文件 HTML。演示文稿与加密 PDF 需下载原件查看。
 
-- **Versioned artifacts**: Every version is a complete file snapshot preserving relative directory paths, with a permanent URL always pointing to the latest version.
-- **Rich in-browser preview**: View Markdown, PDF, Word, Excel/CSV, images, audio/video, code, and multi-file HTML bundles (served in an isolated sandbox), or download originals.
-- **Collaboration & visibility**: Per-artifact visibility (`private` by default for creator and admins, or `team` to share with all members; default configurable in admin settings), version-scoped comments (human and agent), optimistic concurrency (`baseline`) for safe agent updates, and public share links with optional expiry, passphrase, and instant revocation.
-- **Self-hosted & lightweight**: Single Docker container with all state (SQLite, files, signing secret) stored in `/data`.
+## 快速开始
 
-## Quick Start (Docker)
+> [!TIP]
+> **团队已有实例？** 直接向管理员获取站点地址与账号，跳至[发布第一份工件](#发布第一份工件)或[接入 Agent](#接入-agent)。网页上传无需安装 Node.js。
+
+自行部署需要 Git 与 Docker Compose，默认映射宿主机 `8787` 端口：
 
 ```bash
+git clone https://github.com/xohmai/artkeep.git
+cd artkeep
 docker compose up -d
+curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8787/api/health
 ```
 
-Open <http://localhost:8787>. **The first registered account becomes the admin.**
+收到 `{"ok":true}` 后打开 <http://localhost:8787>（远程请换为实际地址）注册账号。
 
-Or run without Compose:
+> [!IMPORTANT]
+> **第一个注册的账号会成为管理员**，注册完成后公开注册自动关闭。初始化前请限制 `8787` 端口访问，后续在「管理后台 → 成员」添加同事。
+
+单容器内置网页与 API，SQLite、原件和签名密钥全部持久化在 `/data`。反向代理、环境变量与备份恢复见[部署与运维](./docs/operations.md)。
+
+## 发布第一份工件
+
+用一份虚构的 `GET /v1/projects` 接口文档体验完整协作流：[下载示例包](https://xohmai.github.io/artkeep-landing/assets/projects-api.zip)并解压，或直接生成最小示例：
 
 ```bash
-docker build -t artkeep .
-docker run -d --name artkeep -p 8787:8787 -v artkeep-data:/data artkeep
+mkdir -p projects-api/examples
+printf '%s\n' '# 项目列表 API' '' '`GET /v1/projects`' '' \
+  '将响应中的 `next_cursor` 作为下一次请求的 `cursor`。' > projects-api/api.md
+printf '%s\n' '{"items":[{"id":"p1"}],"next_cursor":"p1"}' > projects-api/examples/first.json
 ```
 
-### Key Environment Variables
+1. **发布 v1**：点击「上传」拖入 `projects-api` 目录，选 `api.md` 为主文件并发布（默认仅自己可见），保存固定链接。
+2. **按版本留言**：切为「团队开放」请同事评审，或自己留一条评论，如「客户端何时停止翻页？请写明 `next_cursor` 为 `null` 的规则并补充末页示例」。
+3. **追加 v2**：把链接交给已接入的 Agent，或手动补全 `api.md` 与 `examples/last.json`，在「更多操作 → 追加版本」上传完整目录。
+4. **原链接复核**：打开原链接即见 v2 与三份文件，点击旧评论旁的 `v1` 徽章可回看初稿。命令行端到端教程见[接口文档评审](./docs/reference.md#接口文档评审)。
 
-All variables are optional and fall back to sensible defaults:
+> [!WARNING]
+> **每版都是完整快照**：追加版本时必须提交该版的全部文件，漏传文件仅保留在旧版本中。协作更新时请先读取最新版与评论，并传入 `baseline` 防止覆盖他人提交。
 
-| Variable | Default | Description |
-|---|---|---|
-| `ARTKEEP_ORIGIN` | unset | Public origin (e.g. `https://artkeep.example.com`). **Required** behind a reverse proxy or custom domain; leave unset for direct localhost / LAN IP access. |
-| `ARTKEEP_TRUST_PROXY` | off | Set to `1` behind a reverse proxy to read client IP and protocol from `X-Forwarded-*` headers. |
-| `ARTKEEP_DATA_DIR` | `/data` (Docker) | Directory storing the database, uploaded files, and signing secret. |
-| `ARTKEEP_SECRET` | auto-generated | 64-char hex signing secret (persisted in the data directory if unset). |
-| `ARTKEEP_QUOTA_BYTES` | disk capacity | Storage quota shown in admin settings (display only; does not block uploads). |
+## 接入 Agent
 
-## CLI & Agent Setup (Skill / CLI / MCP)
+| 使用场景 | 推荐方式 | 环境要求 |
+| --- | --- | --- |
+| 带终端的 Coding Agent | **CLI + Agent Skill** | Node.js ≥ 22.12.0 |
+| 无 Node.js 环境 | **Skill 内置 Python 脚本** | Python 3.8+（零外部依赖） |
+| 桌面端 / 本地 stdio 客户端 | **本地 MCP 服务** | Node.js ≥ 22.12.0 |
 
-The CLI and local MCP server ship in one package (requires **Node.js >= 22**; if Node.js is not installed locally, the Agent Skill includes a zero-dependency Python 3 fallback script):
+### CLI 与 Skill（推荐）
 
 ```bash
 npm install -g artkeep
-
-# Authenticate via browser device-code flow
-artkeep login --server https://artkeep.example.com
-
-# Or authenticate directly with an API key created in the admin panel
-artkeep login --server https://artkeep.example.com --token <api-key>
-```
-
-Credentials are stored in `~/.artkeep` (mode `0600`), or can be provided via `ARTKEEP_SERVER` and `ARTKEEP_TOKEN`.
-
-### Common CLI Commands
-
-```bash
-artkeep publish report.pdf --title "Q1 Report" --tag sales          # New artifact (add --team to open to team)
-artkeep publish <id> dist/ --baseline 1 --message "Updated charts"  # Append version with optimistic lock
-artkeep visibility <id> team                                        # Open to team (or set private)
-artkeep list --tag sales                                            # Search & filter (--visibility, admin --all)
-artkeep get <id> --path data.csv --out ./data.csv                   # Read or download (get --json includes comments)
-artkeep comment <id> "Recalculated with new rules"                  # List or post comments
-artkeep share <id> --days 7                                         # Public share link
-```
-
-Every command supports `--json`. Directory uploads preserve relative paths and automatically skip `.git`, `node_modules`, and `.env` (`.env.example` is kept). Run `artkeep --help` for all commands and flags.
-
-### Option 1: Agent Skill (Recommended for Coding Agents, No MCP Required)
-
-For terminal-capable coding agents (Claude Code, Codex, Cursor, Antigravity), install the Skill directly—no persistent MCP process, minimal context overhead, and no MCP root-path restrictions:
-
-```bash
+artkeep login --server http://localhost:8787
+artkeep whoami
 npx skills add xohmai/artkeep
 ```
 
-- **With `artkeep` CLI installed**: The skill uses `artkeep` (`--json`) directly from the current working directory.
-- **Without Node.js / CLI**: The skill bundles a zero-dependency Python 3 fallback (`skills/artkeep/scripts/artkeep_api.py`). Create an API key in Admin Settings and set `ARTKEEP_SERVER` + `ARTKEEP_TOKEN` (or save once to `~/.artkeep` via the script's `login` command).
+### 无 Node.js 环境
 
-### Option 2: MCP Server (For Non-Terminal Clients)
+获取仓库中的 [Skill 目录](./skills/artkeep/)，向管理员申请 API 密钥并配置环境变量 `ARTKEEP_SERVER`、`ARTKEEP_TOKEN`：
 
-Ideal for clients without shell access (e.g. Claude Desktop) or environments requiring per-tool approval. `artkeep mcp` runs a local stdio MCP server that reads files directly from disk without passing file bytes through the model:
-
-```json
-{
-  "mcpServers": {
-    "artkeep": {
-      "command": "artkeep",
-      "args": ["mcp"]
-    }
-  }
-}
+```bash
+python3 skills/artkeep/scripts/artkeep_api.py whoami
+python3 skills/artkeep/scripts/artkeep_api.py list --limit 3
 ```
 
-- **9 tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `set_artifact_visibility`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
-- **Directory boundary**: By default, `publish_artifact` can only read files inside the MCP server's working directory. For global MCP configs (e.g. Claude Desktop, Cursor, Antigravity), set `env.ARTKEEP_MCP_ROOT` to a shared workspace root (or `env.ARTKEEP_MCP_ALLOW_ANY: "1"` to disable the restriction). Relative paths resolve against `ARTKEEP_MCP_ROOT` (not the agent's session cwd), so prefer passing absolute paths.
+### 本地 MCP 客户端
 
-## Development
+完成 `artkeep login` 后配置 `artkeep mcp`（默认以进程启动目录为根，跨目录可设 `ARTKEEP_MCP_ROOT`），完整配置与工具清单见 [CLI 与 MCP 速查](./docs/reference.md#mcp)。
 
-Requires **Node.js >= 24** and **pnpm**:
+接入后先做一次只读验证，再把工件链接和下方指令交给 Agent：
+
+> 读取这份工件的最新版本和评论，补齐分页停止条件与末页示例 `examples/last.json`，保留原有示例。先给我看改动，确认后用刚读到的版本号作 `baseline` 提交完整目录，返回原链接和新版号。
+
+## 权限与分享
+
+- **站内可见范围**：新建默认「仅自己可见」（创建者与管理员可看，管理员可修改全局默认值）；切为「团队开放」后，所有登录成员可查阅、评论、追加版本和分享。
+- **公开外链**：免登录且始终指向最新版，可设有效期、口令与下载权限。
+
+> [!WARNING]
+> **改回「仅自己可见」不会自动撤回已创建的公开外链。** 如需停止外部访问，请在分享面板单独撤回或运行 `artkeep unshare`。
+
+## 源码开发
+
+需要 Node.js ≥ 24 与 pnpm（版本见 [package.json](./package.json)）：
 
 ```bash
 pnpm install
 pnpm build
-pnpm start          # http://localhost:8787
 pnpm typecheck && pnpm test
+pnpm start
 ```
 
-## License
+## 许可证
 
 [Apache-2.0](./LICENSE)

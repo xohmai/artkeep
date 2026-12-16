@@ -1,59 +1,65 @@
 # artkeep
 
-CLI and local MCP server for [Artkeep](https://xohmai.github.io/artkeep-landing/) ([GitHub](https://github.com/xohmai/artkeep) · [中文文档](https://github.com/xohmai/artkeep/blob/main/README.zh-CN.md)) — publish versioned files, reports, datasets, and web bundles to your self-hosted artifact library and share a browser link.
+[Artkeep](https://xohmai.github.io/artkeep-landing/) 的命令行工具与本地 stdio MCP 服务。[部署服务端](https://github.com/xohmai/artkeep#快速开始) · [完整速查](https://github.com/xohmai/artkeep/blob/main/docs/reference.md) · [English](./README.en.md) · [版本更新](https://github.com/xohmai/artkeep/releases)
 
-## Install
+要求 **Node.js ≥ 22.12.0**（`comment`、`publish --baseline` 与 `get --json` 评论字段自 v0.2.1 起支持）。
 
-Requires **Node.js >= 22**:
+## 安装与登录
 
 ```bash
 npm install -g artkeep
-artkeep login --server https://artkeep.example.com
+artkeep login --server http://localhost:8787
+artkeep whoami
+artkeep list --limit 3 --json
 ```
 
-`artkeep login` opens your browser for device-code approval, or pass an API key directly: `artkeep login --server <url> --token <api-key>`. Credentials are saved to `~/.artkeep` (or set `ARTKEEP_SERVER` and `ARTKEEP_TOKEN`).
+凭证按顺序读取：`--server` / `--token` → 环境变量 `ARTKEEP_SERVER` / `ARTKEEP_TOKEN` → `--config` / `ARTKEEP_CONFIG` / `~/.artkeep`。无浏览器环境可设 `ARTKEEP_NO_BROWSER=1`。
 
-## CLI Usage
+## 常用命令
 
-```bash
-artkeep publish report.pdf --title "Q1 Report" --tag sales          # Private by default; add --team to open to team
-artkeep publish <id> dist/ --baseline 1 --message "Updated charts"  # Append version with optimistic lock
-artkeep visibility <id> team                                        # Open to team (or set private)
-artkeep list --tag sales                                            # Supports --visibility and admin --all
-artkeep get <id> --path data.csv --out ./data.csv                   # get --json also includes comments
-artkeep comment <id> "Recalculated with new rules"                  # List or post comments
-artkeep share <id> --days 7
-artkeep open <id>
-```
+所有数据命令均支持 `--json`（`artkeep mcp` 除外），完整参数见 `artkeep <命令> --help`。
 
-Every command supports `--json`. Run `artkeep --help` for the full list of commands and options.
+| 命令 | 说明 |
+| --- | --- |
+| `publish PATH...` / `publish ID PATH... --baseline N` | 新建工件或带基线追加完整快照。支持 `--title`、`--main`、`--project`、`--tag`、`--message`、`--private` / `--team`。 |
+| `list --q projects` | 检索与筛选，支持 `--project`、`--kind`、`--tag`、`--visibility`、`--range`、`--sort`、`--limit`、`--all`。 |
+| `get ID [-v N] [--path P] [--out DIR]` | 查看详情、输出文本（≤ 5 MiB）或下载文件 / 整版快照。 |
+| `open ID [-v N] [--path P]` | 在浏览器打开指定版本或文件。 |
+| `comment ID [TEXT] [-v N]` | 列出评论或针对指定版本发表评论（默认最新版）。 |
+| `visibility ID private\|team` | 调整站内可见范围（仅创建者与管理员）。 |
+| `share ID [--days N] [--passphrase] [--no-download]` | 创建免登录公开外链。 |
+| `unshare ID [--share ID\|URL]` | 撤回单条或全部有效外链。 |
+| `delete ID [--yes]` | 永久删除工件及全部版本、评论与外链。 |
 
-## Agent Skill (No MCP Required)
+> [!WARNING]
+> **每版均为完整快照**，追加时需提交全部文件；**改回仅自己可见不会自动撤回公开外链**，需使用 `artkeep unshare` 单独撤回。
 
-For terminal-capable coding agents (Claude Code, Codex, Cursor, Antigravity), install the Skill directly—it drives `artkeep` CLI (or falls back to a bundled zero-dependency Python 3 script when Node.js is unavailable):
+## 接入 Coding Agent
 
-```bash
-npx skills add xohmai/artkeep
-```
+- **有 Node.js**：安装并登录 CLI 后，在项目中执行 `npx skills add xohmai/artkeep`。
+- **无 Node.js**：获取仓库中的 [Skill 目录](https://github.com/xohmai/artkeep/tree/main/skills/artkeep)，设置 `ARTKEEP_SERVER` 与 `ARTKEEP_TOKEN` 后使用内置 Python 3.8+ 脚本（`python3 scripts/artkeep_api.py whoami`）。
 
-## MCP Server (For Non-Terminal Clients)
+## 本地 MCP 服务
 
-Add to your AI agent's MCP configuration:
+先用同一系统账号完成 `artkeep login`，再在支持本地 stdio 的客户端添加配置并重启：
 
 ```json
 {
   "mcpServers": {
     "artkeep": {
       "command": "artkeep",
-      "args": ["mcp"]
+      "args": ["mcp"],
+      "env": { "ARTKEEP_MCP_ROOT": "/absolute/path/to/workspace" }
     }
   }
 }
 ```
 
-- **Tools**: `publish_artifact`, `list_artifacts`, `read_artifact`, `open_artifact`, `set_artifact_visibility`, `share_artifact`, `delete_artifact`, `comment_list`, `comment_create`.
-- **Directory scope**: Reads files directly from disk, restricted to the startup working directory by default. Set `ARTKEEP_MCP_ROOT` to allow a shared workspace root, or `ARTKEEP_MCP_ALLOW_ANY=1` to allow any path. Relative paths resolve against the allowed root (not the agent's session cwd), so prefer passing absolute paths to `publish_artifact`.
+配置后先让 Agent 调用 `list_artifacts`（`{"limit":3}`）完成只读验证。未设 `ARTKEEP_MCP_ROOT` 时仅允许从启动目录读取文件，优先传绝对路径。
 
-## License
+- **检索与查看**：`list_artifacts`、`read_artifact`（单文件文本上限 256 KiB）、`open_artifact`
+- **评审协作**：`comment_list`、`comment_create`
+- **发布与更新**：`publish_artifact`（追加时传 `artifactId` 与 `baseline`）
+- **权限与清理**：`set_artifact_visibility`、`share_artifact`、`delete_artifact`
 
 [Apache-2.0](https://github.com/xohmai/artkeep/blob/main/LICENSE)
