@@ -3,17 +3,20 @@
    标准输出只用来和 agent 通信，任何提示都必须走标准错误。 */
 
 import fs from "node:fs";
+import fsPromises from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { formatBytes } from "@artkeep/contract";
 import type { ArtifactDetail, ArtifactSummary, ArtifactVersion, Comment } from "@artkeep/contract/types";
 import { ArtkeepClient } from "./api.ts";
 import { artifactUrl, contentOf, isPrintable, listArtifacts, locateFile, pickVersion, resolveProjectId, shareUrl } from "./artifacts.ts";
 import { openInBrowser } from "./browser.ts";
 import { CliError, errorMessage } from "./errors.ts";
+import { safeResolveInside } from "./files.ts";
 import { publishPaths } from "./publish.ts";
 
 const read = createRequire(import.meta.url);
@@ -21,6 +24,10 @@ const { version } = read("../package.json") as { version: string };
 
 /** 读给模型看的文本上限。再大的文件只给开头一段 */
 const READ_LIMIT = 256 * 1024;
+/** 直接以图片内容块返回给模型的大小上限 */
+const READ_IMAGE_LIMIT = 8 * 1024 * 1024;
+/** MCP 图片内容块支持的常见位图格式；SVG 当文本读，其余图片按二进制处理 */
+const IMAGE_CONTENT_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 export interface McpOptions {
   server: string;
@@ -126,23 +133,129 @@ function allowedRoot(options: McpOptions): string | null {
   }
 }
 
-function guardInside(root: string | null): (absolutePath: string) => void {
+function guardInside(root: string | null, action = "读取"): (absolutePath: string) => void {
   return (absolutePath) => {
     if (root === null) return;
     const relative = path.relative(root, absolutePath);
     if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
       throw new CliError(
-        `「${absolutePath}」不在允许读取的目录里（${root}）。这个服务只能读取它启动时所在的目录；要换目录，请设置环境变量 ARTKEEP_MCP_ROOT 后重新启动`,
+        `「${absolutePath}」不在允许${action}的目录里（${root}）。这个服务只能${action}它启动时所在的目录；要换目录，请设置环境变量 ARTKEEP_MCP_ROOT 后重新启动`,
         "outside_root",
       );
     }
   };
 }
 
-/* ---------- 八个工具 ---------- */
+/** 确认一个准备写入的本地路径在允许根目录里：沿着已存在的路径解析符号链接后再检查 */
+function guardWritable(target: string, guard: (absolutePath: string) => void): void {
+  let probe = target;
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      // 已存在的部分按真实路径（展开符号链接）校验，还不存在的尾部拼回真实路径后面再校验
+      const real = fs.realpathSync(probe);
+      guard(tail.length > 0 ? path.join(real, ...tail) : real);
+      return;
+    } catch (error) {
+      if (error instanceof CliError) throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      const parent = path.dirname(probe);
+      if (parent === probe) return;
+      tail.unshift(path.basename(probe));
+      probe = parent;
+    }
+  }
+}
+
+/* ---------- 十个工具 ---------- */
 
 /** 返回给模型的文件清单最多列这么多 */
 const LISTING_LIMIT = 50;
+
+interface DownloadInput {
+  id: string;
+  path?: string;
+  version?: number;
+  out: string;
+  overwrite?: boolean;
+}
+
+/** 把工件里的文件下载到本地目录：按版本内相对路径保存，默认不覆盖已有文件 */
+async function downloadArtifactFiles(client: ArtkeepClient, root: string | null, input: DownloadInput) {
+  const guard = guardInside(root, "写入");
+  const rawOut = input.out.trim();
+  if (!rawOut) throw new CliError("请提供要下载到的本地目录 out", "bad_out");
+  const outDir = root !== null && !path.isAbsolute(rawOut) ? path.resolve(root, rawOut) : path.resolve(rawOut);
+  guardWritable(outDir, guard);
+  let outStat: fs.Stats | null = null;
+  try {
+    outStat = fs.statSync(outDir);
+  } catch {
+    // 还不存在，下载前创建
+  }
+  if (outStat && !outStat.isDirectory()) {
+    throw new CliError(`下载目标「${outDir}」不是目录。out 需要是一个目录，文件会按版本内相对路径放进去`, "bad_out");
+  }
+
+  const detail = await client.get(input.id);
+  const version = pickVersion(detail, input.version);
+  const files = input.path ? [locateFile(version, input.path)] : version.files;
+  if (files.length === 0) throw new CliError(`v${version.number} 里没有文件可以下载`, "empty");
+
+  const targets = files.map((file) => ({ file, target: safeResolveInside(outDir, file.path) }));
+  // 先整体检查一遍，避免写到一半才发现冲突或越界
+  const conflicts: string[] = [];
+  for (const { file, target } of targets) {
+    guardWritable(target, guard);
+    let stat: fs.Stats | null = null;
+    try {
+      stat = fs.lstatSync(target);
+    } catch {
+      // 不存在，可以写
+    }
+    if (!stat) continue;
+    if (stat.isSymbolicLink()) throw new CliError(`「${target}」是符号链接，拒绝写入`, "bad_target");
+    if (!stat.isFile()) throw new CliError(`「${target}」已经存在而且不是普通文件`, "bad_target");
+    if (!input.overwrite) conflicts.push(file.path);
+  }
+  if (conflicts.length > 0) {
+    const listing = conflicts
+      .slice(0, 10)
+      .map((item) => `  ${item}`)
+      .join("\n");
+    const more = conflicts.length > 10 ? `\n  ……还有 ${conflicts.length - 10} 个` : "";
+    throw new CliError(
+      `这些文件在「${outDir}」里已经存在：\n${listing}${more}\n要覆盖它们，请带上 overwrite: true 再调用一次`,
+      "exists",
+    );
+  }
+
+  await fsPromises.mkdir(outDir, { recursive: true });
+  const saved: { path: string; localPath: string; sizeBytes: number }[] = [];
+  for (const { file, target } of targets) {
+    await fsPromises.mkdir(path.dirname(target), { recursive: true });
+    // 建目录后再确认一次，防止中间路径里有指向根目录外的符号链接
+    guardWritable(target, guard);
+    const tmp = `${target}.artkeep-${process.pid}-${Date.now()}.tmp`;
+    try {
+      await client.downloadFile(contentOf(file), tmp);
+      if (input.overwrite) await fsPromises.rm(target, { force: true });
+      await fsPromises.rename(tmp, target);
+    } catch (error) {
+      await fsPromises.rm(tmp, { force: true }).catch(() => {});
+      throw error;
+    }
+    saved.push({ path: file.path, localPath: target, sizeBytes: file.size });
+  }
+  return {
+    id: detail.artifact.id,
+    version: version.number,
+    out: outDir,
+    fileCount: saved.length,
+    files: saved.slice(0, LISTING_LIMIT),
+    filesTruncated: saved.length > LISTING_LIMIT,
+  };
+}
 
 function registerTools(server: McpServer, client: ArtkeepClient, options: McpOptions, root: string | null): void {
   const guard = guardInside(root);
@@ -255,11 +368,18 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
       title: "读取工件",
       description:
         "读取一个工件。不给 path 时返回它的信息：标题、标签、版本历史、文件清单，以及评论（包括同事针对某个版本留下的修改意见）。" +
-        "给了 path 时返回那个文件的文本内容；每个版本都是完整的文件快照，按版本里的路径取。二进制文件读不成文本。",
+        "给了 path 时返回那个文件的内容：文本文件返回正文（单次最多 256 KiB，用 offset 接着读），常见位图（png/jpeg/webp/gif，≤ 8 MiB）以图片内容块返回，SVG 按文本返回；" +
+        "其他二进制文件请用 download_artifact 保存到本地再打开，或者用 open_artifact 在浏览器里查看。每个版本都是完整的文件快照，按版本里的路径取。",
       inputSchema: {
         id,
-        path: z.string().optional().describe("版本内的文件路径。给了就返回这个文件的文本"),
+        path: z.string().optional().describe("版本内的文件路径。给了就返回这个文件的内容"),
         version: z.number().int().min(1).optional().describe("看哪个版本，默认最新的"),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe("从第几个字节开始读，默认 0。文件超过单次 256 KiB 上限时，用上一次返回的 nextOffset 接着读"),
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
@@ -269,14 +389,71 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
         const version = pickVersion(detail, input.version);
         if (!input.path) return show(detailOf(detail, version, options.server));
         const file = locateFile(version, input.path);
-        if (!isPrintable(file)) {
-          const url = artifactUrl(options.server, detail.artifact.id, { version: version.number, path: file.path });
-          return fail(`「${file.path}」是 ${file.kind} 类型的文件，读不成文本。想看内容可以用 open_artifact 在浏览器里打开：${url}`);
+        const url = artifactUrl(options.server, detail.artifact.id, { version: version.number, path: file.path });
+        const base = { path: file.path, version: version.number, kind: file.kind, sizeBytes: file.size };
+        if (file.kind === "image" && IMAGE_CONTENT_TYPES.has(file.contentType)) {
+          if (file.size > READ_IMAGE_LIMIT) {
+            return fail(
+              `「${file.path}」有 ${formatBytes(file.size)}，超过 MCP 直接返回图片的 ${formatBytes(READ_IMAGE_LIMIT)} 上限。请用 download_artifact 保存到本地再查看，或者在浏览器里打开：${url}`,
+            );
+          }
+          const { data } = await client.fileBase64(contentOf(file), READ_IMAGE_LIMIT);
+          return {
+            content: [
+              { type: "text", text: JSON.stringify({ ...base, mimeType: file.contentType }) },
+              { type: "image", data, mimeType: file.contentType },
+            ],
+          };
         }
-        const head = await client.fileHead(contentOf(file), READ_LIMIT);
-        const meta = { path: file.path, version: version.number, kind: file.kind, sizeBytes: head.total, truncated: head.truncated };
+        if (!isPrintable(file)) {
+          return fail(
+            `「${file.path}」是 ${file.kind} 类型的文件，MCP 没法直接当成文本读取。请用 download_artifact 保存到本地再打开，或者在浏览器里查看：${url}`,
+          );
+        }
+        const offset = input.offset ?? 0;
+        if (offset > 0 && offset >= file.size) {
+          return fail(`offset ${offset} 超出文件大小（共 ${file.size} 字节）。从头读请不传 offset，或使用上一次返回的 nextOffset`);
+        }
+        if (file.size === 0) {
+          const meta = { ...base, offset: 0, truncated: false, nextOffset: null };
+          return { content: [{ type: "text", text: JSON.stringify(meta) }, { type: "text", text: "" }] };
+        }
+        const head = await client.fileRange(contentOf(file), offset, READ_LIMIT);
+        const meta = { ...base, offset, truncated: head.nextOffset !== null, nextOffset: head.nextOffset };
         // 先一段说明，再一段正文：正文不转义，读起来和原文件一样
         return { content: [{ type: "text", text: JSON.stringify(meta) }, { type: "text", text: head.text }] };
+      }),
+  );
+
+  server.registerTool(
+    "download_artifact",
+    {
+      title: "下载工件文件",
+      description:
+        "把工件里的一个文件或整个版本下载到本地目录，返回每个文件的本地路径。文件按版本内的相对路径保存（保留目录结构），之后可以用本地工具打开、编辑。" +
+        "out 必填，必须是一个目录，且位于允许根目录内；相对路径按允许根目录解析。" +
+        "目标文件已存在时默认拒绝并列出冲突文件，传 overwrite: true 才会覆盖。" +
+        "二进制文件（PDF、Office、图片等）或超过 read_artifact 上限的大文件都用它保存到本地。",
+      inputSchema: {
+        id,
+        path: z.string().min(1).optional().describe("版本内的文件路径。不写就下载整个版本"),
+        version: z.number().int().min(1).optional().describe("下载哪个版本，默认最新的"),
+        out: z
+          .string()
+          .min(1)
+          .describe(
+            root !== null
+              ? `本地目标目录，优先传绝对路径（必须在允许根目录：${root} 内；相对路径按该目录解析）`
+              : "本地目标目录，优先传绝对路径（相对路径按 MCP 进程启动目录解析）",
+          ),
+        overwrite: z.boolean().optional().describe("目标文件已存在时是否覆盖，默认 false"),
+      },
+      annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    (input) =>
+      attempt(async () => {
+        const result = await downloadArtifactFiles(client, root, input);
+        return show(result);
       }),
   );
 
@@ -454,7 +631,7 @@ function buildInstructions(root: string | null): string {
   return (
     "Artkeep 是你和团队共用的工件库。文件、文档和数据用 publish_artifact 发布上去之后，可以在浏览器里在线预览、评论和分享；" +
     "新建工件默认按站点设置（通常为 private 仅自己和管理员可见），要让同事直接查阅时可传入 visibility: \"team\" 或用 set_artifact_visibility 对团队开放。" +
-    "别的 agent 能用 list_artifacts 找到自己或团队开放的工件、用 read_artifact 按路径取出文件接着做。" +
+    "别的 agent 能用 list_artifacts 找到自己或团队开放的工件、用 read_artifact 读取文本（大文件用 offset 分段）和常见图片，用 download_artifact 把二进制或大文件保存到本地再接着做。" +
     "完成了一件值得留存或要交给别人看的东西时发布它，并把返回的链接告诉用户；发布新版本之前先用 read_artifact 看看有没有新的评论。" +
     pathHint
   );

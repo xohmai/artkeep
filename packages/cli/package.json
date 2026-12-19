@@ -1,6 +1,6 @@
 {
   "name": "artkeep",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Artkeep 的命令行和本地 MCP 服务：把文件、文档和数据发布到自己的工件库",
   "keywords": [
     "artkeep",

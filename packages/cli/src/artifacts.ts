@@ -67,7 +67,8 @@ export function contentOf(file: ArtifactFile): string {
 
 /** 能不能当成文字读出来。二进制的文件只能下载 */
 export function isPrintable(file: Pick<ArtifactFile, "kind" | "contentType">): boolean {
-  return isTextLike(file.kind) || file.contentType.startsWith("text/");
+  // SVG 是图片，但内容本来就是文本，读出来没有副作用
+  return isTextLike(file.kind) || file.contentType.startsWith("text/") || file.contentType === "image/svg+xml";
 }
 
 /** 项目名换成 ID。写的已经是 ID 就原样返回 */

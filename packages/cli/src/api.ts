@@ -138,13 +138,15 @@ export class ArtkeepClient {
     return this.request<T>("DELETE", path);
   }
 
-  /** 原样取回文件内容的响应，交给调用方决定是读成文本还是写到磁盘 */
-  private async fetchFile(fileId: string): Promise<Response> {
+  /** 原样取回文件内容的响应，交给调用方决定是读成文本还是写到磁盘。给了 range 就只取那一段字节 */
+  private async fetchFile(fileId: string, range?: { offset: number; length: number }): Promise<Response> {
     this.requireToken();
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.token}` };
+    if (range) headers.Range = `bytes=${range.offset}-${range.offset + range.length - 1}`;
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.server}/api/files/${segment(fileId)}/content`, {
-        headers: { Authorization: `Bearer ${this.token}` },
+        headers,
       });
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
@@ -313,15 +315,21 @@ export class ArtkeepClient {
     return buffer.toString("utf8");
   }
 
-  /** 只读文件开头的一段：拿给模型看的内容有上限。total 是文件完整的字节数 */
-  async fileHead(fileId: string, limit: number): Promise<{ text: string; total: number; truncated: boolean }> {
-    const response = await this.fetchFile(fileId);
+  /** 从 offset 开始读一段文本：拿给模型看的内容有上限。nextOffset 为 null 表示读完了 */
+  async fileRange(
+    fileId: string,
+    offset: number,
+    limit: number,
+  ): Promise<{ text: string; total: number; nextOffset: number | null }> {
+    const response = await this.fetchFile(fileId, { offset, length: limit });
+    const contentRange = response.headers.get("content-range");
     const declared = Number(response.headers.get("content-length") ?? "0");
-    if (!response.body) return { text: "", total: declared, truncated: false };
+    const totalMatch = contentRange ? /\/(\d+)$/.exec(contentRange) : null;
+    const total = totalMatch ? Number(totalMatch[1]) : declared;
+    if (!response.body) return { text: "", total, nextOffset: null };
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
     let received = 0;
-    let truncated = false;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -329,16 +337,34 @@ export class ArtkeepClient {
       if (value.byteLength > room) {
         chunks.push(value.subarray(0, room));
         received += room;
-        truncated = true;
         await reader.cancel();
         break;
       }
       chunks.push(value);
       received += value.byteLength;
     }
-    // 正好切在一个字中间的话，去掉末尾那个不完整的字符
-    const text = new TextDecoder().decode(Buffer.concat(chunks)).replace(/\uFFFD$/, "");
-    return { text, total: Math.max(declared, received), truncated };
+    const body = Buffer.concat(chunks);
+    const atEnd = offset + body.length >= total;
+    // 没读到头时，切在一个字的中间就先不消费这个字的开头几个字节，留给下一段从 nextOffset 接着读
+    const complete = atEnd ? body.length : completeUtf8Length(body);
+    const nextOffset = offset + complete < total ? offset + complete : null;
+    const text = new TextDecoder().decode(body.subarray(0, complete)).replace(/^\uFFFD+/, "");
+    return { text, total: totalMatch ? total : Math.max(total, offset + body.length), nextOffset };
+  }
+
+  /** 取回完整的二进制内容，转成 base64 给 MCP 的图片内容块用。超过上限不读 */
+  async fileBase64(fileId: string, maxBytes: number): Promise<{ data: string; total: number }> {
+    const response = await this.fetchFile(fileId);
+    const declared = Number(response.headers.get("content-length") ?? "0");
+    if (declared > maxBytes) {
+      await response.body?.cancel();
+      throw new CliError(`文件有 ${formatBytes(declared)}，超过 ${formatBytes(maxBytes)} 的读取上限`, "too_large");
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > maxBytes) {
+      throw new CliError(`文件有 ${formatBytes(buffer.length)}，超过 ${formatBytes(maxBytes)} 的读取上限`, "too_large");
+    }
+    return { data: buffer.toString("base64"), total: buffer.length };
   }
 
   /** 把文件写到本地磁盘 */
@@ -376,6 +402,22 @@ export interface ShareOptions {
   expiresDays?: number | null;
   passphrase?: string;
   allowDownload?: boolean;
+}
+
+/** UTF-8 字节里最后一段是完整字符的长度。末尾被截断的多字节字符不算在内 */
+function completeUtf8Length(bytes: Uint8Array): number {
+  if (bytes.length === 0) return 0;
+  let index = bytes.length - 1;
+  let continuation = 0;
+  while (index >= 0 && (bytes[index] & 0xc0) === 0x80 && continuation < 3) {
+    index -= 1;
+    continuation += 1;
+  }
+  if (index < 0) return 0;
+  const lead = bytes[index];
+  const need =
+    (lead & 0x80) === 0 ? 1 : (lead & 0xe0) === 0xc0 ? 2 : (lead & 0xf0) === 0xe0 ? 3 : (lead & 0xf8) === 0xf0 ? 4 : 1;
+  return bytes.length - index >= need ? bytes.length : index;
 }
 
 function sleep(seconds: number, signal?: AbortSignal): Promise<void> {

@@ -2,7 +2,7 @@
 
 [Artkeep](https://xohmai.github.io/artkeep-landing/) 的命令行工具与本地 stdio MCP 服务。[部署服务端](https://github.com/xohmai/artkeep#快速开始) · [完整速查](https://github.com/xohmai/artkeep/blob/main/docs/reference.md) · [English](./README.en.md) · [版本更新](https://github.com/xohmai/artkeep/releases)
 
-要求 **Node.js ≥ 22.12.0**（`comment`、`publish --baseline` 与 `get --json` 评论字段自 v0.2.1 起支持）。
+要求 **Node.js ≥ 22.12.0**（`comment`、`publish --baseline` 与 `get --json` 评论字段自 v0.2.1 起支持；MCP 的 `download_artifact`、`read_artifact` 分页与图片读取自 v0.3.0 起支持）。
 
 ## 安装与登录
 
@@ -57,7 +57,7 @@ artkeep list --limit 3 --json
 
 配置后先让 Agent 调用 `list_artifacts`（`{"limit":3}`）完成只读验证。未设 `ARTKEEP_MCP_ROOT` 时仅允许从启动目录读取文件，优先传绝对路径。
 
-- **检索与查看**：`list_artifacts`、`read_artifact`（单文件文本上限 256 KiB）、`open_artifact`
+- **检索与查看**：`list_artifacts`、`read_artifact`（文本单次 256 KiB、按 `nextOffset` 分段；常见图片 ≤ 8 MiB 直接返回）、`download_artifact`（把文件或整版下载到允许根目录内的本地目录）、`open_artifact`
 - **评审协作**：`comment_list`、`comment_create`
 - **发布与更新**：`publish_artifact`（追加时传 `artifactId` 与 `baseline`）
 - **权限与清理**：`set_artifact_visibility`、`share_artifact`、`delete_artifact`

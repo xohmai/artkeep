@@ -2,7 +2,7 @@
 
 [使用指南](../README.md) · [部署与运维](./operations.md) · [Agent Skill](../skills/artkeep/SKILL.md) · [CLI](#cli) · [MCP](#mcp) · [Python](#python)
 
-CLI 与本地 MCP 共用 `artkeep` 包，要求 **Node.js ≥ 22.12.0**（`comment`、`--baseline` 与 `get --json` 评论字段自 v0.2.1 起支持）。
+CLI 与本地 MCP 共用 `artkeep` 包，要求 **Node.js ≥ 22.12.0**（`comment`、`--baseline` 与 `get --json` 评论字段自 v0.2.1 起支持；MCP 的 `download_artifact`、`read_artifact` 分页与图片读取自 v0.3.0 起支持）。
 
 ## 接入方式选型
 
@@ -94,13 +94,14 @@ artkeep publish "$id" projects-api/ --baseline "$base" --message '补充末页�
 
 服务默认仅允许读取启动目录内文件；设置 `ARTKEEP_MCP_ROOT` 后相对路径按该目录解析（推荐始终传绝对路径）。配置完毕后让 Agent 调用 `list_artifacts`（`{"limit":3}`）完成只读验证。
 
-### 九个工具
+### 十个工具
 
 | 工具 | 核心参数与用途 |
 | --- | --- |
 | `publish_artifact` | `path`（可选 `artifactId`、`baseline`、`title`、`mainPath`、`message`、`visibility`、`project`、`tags`）— 新建或带基线追加完整快照。 |
 | `list_artifacts` | （可选 `q`、`tag`、`project`、`visibility`、`includeAll`、`limit`、`offset`）— 检索工件。 |
-| `read_artifact` | `id`（可选 `version`、`path`）— 读详情/评论，或读单文件文本（≤ 256 KiB，超限标记 `truncated: true`）。 |
+| `read_artifact` | `id`（可选 `version`、`path`、`offset`）— 读详情/评论，或读单个文件：文本单次 ≤ 256 KiB（用返回的 `nextOffset` 分段读完），`png/jpeg/webp/gif` 图片 ≤ 8 MiB 以图片内容块返回，SVG 按文本返回。 |
+| `download_artifact` | `id`、`out`（可选 `version`、`path`、`overwrite`）— 把单个文件或整个版本按相对路径下载到本地目录；`out` 必须在允许根目录内，默认不覆盖已有文件。 |
 | `open_artifact` | `id`（可选 `version`、`path`）— 尝试在浏览器打开并返回 URL。 |
 | `comment_list` | `id` — 正序列出评论并返回 `latestVersion`。 |
 | `comment_create` | `id`、`body`（可选 `versionNumber`）— 发表评论（带 Agent 标记）。 |

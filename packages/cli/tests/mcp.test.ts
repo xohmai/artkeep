@@ -78,7 +78,7 @@ describe("本地 MCP 服务", () => {
     await site.close();
   });
 
-  it("提供九个工具，名称和规格里的一致，只读的和会删东西的都标了出来", async () => {
+  it("提供十个工具，名称和规格里的一致，只读的和会删东西的都标了出来", async () => {
     const { tools } = await agent.client.listTools();
     assert.deepEqual(
       tools.map((tool) => tool.name).sort(),
@@ -86,6 +86,7 @@ describe("本地 MCP 服务", () => {
         "comment_create",
         "comment_list",
         "delete_artifact",
+        "download_artifact",
         "list_artifacts",
         "open_artifact",
         "publish_artifact",
@@ -100,17 +101,22 @@ describe("本地 MCP 服务", () => {
     }
     assert.equal(byName.delete_artifact.annotations?.destructiveHint, true);
     assert.equal(byName.publish_artifact.annotations?.readOnlyHint, false);
+    assert.equal(byName.download_artifact.annotations?.readOnlyHint, false);
     for (const tool of tools) assert.ok(tool.description && tool.description.length > 10, `${tool.name} 要有说明`);
     assert.ok(Object.keys(byName.publish_artifact.inputSchema.properties ?? {}).includes("baseline"), "发布工具的参数要写在协议里");
     const pathProp = (byName.publish_artifact.inputSchema.properties as Record<string, { description?: string }>).path;
     assert.match(pathProp.description ?? "", /优先传绝对路径/);
     assert.ok((pathProp.description ?? "").includes(fs.realpathSync(site.dir)), "参数说明里应暴露当前允许根目录");
+    const outProp = (byName.download_artifact.inputSchema.properties as Record<string, { description?: string }>).out;
+    assert.ok((outProp.description ?? "").includes(fs.realpathSync(site.dir)), "下载目标目录的说明里也应暴露允许根目录");
+    assert.deepEqual(byName.download_artifact.inputSchema.required?.includes("out"), true, "out 必须填");
   });
 
   it("带着给 agent 的使用说明", async () => {
     const instructions = agent.client.getInstructions() ?? "";
     assert.match(instructions, /Artkeep/);
     assert.match(instructions, /优先传绝对路径/);
+    assert.match(instructions, /download_artifact/);
   });
 
   it("publish_artifact 发布目录，read_artifact 读回信息和文件内容", async () => {
@@ -151,7 +157,9 @@ describe("本地 MCP 服务", () => {
       version: 1,
       kind: "csv",
       sizeBytes: fs.statSync(path.join(fixtures, "data.csv")).size,
+      offset: 0,
       truncated: false,
+      nextOffset: null,
     });
     assert.equal(file.content[1].text, "月份,收入\n1月,100\n2月,112\n", "正文原样给出，不转义");
   });
@@ -176,7 +184,8 @@ describe("本地 MCP 服务", () => {
 
     const binary = await agent.call("read_artifact", { id: reportId, path: "logo.bin" });
     assert.equal(binary.isError, true);
-    assert.match(binary.content[0].text, /logo\.bin.*读不成文本/);
+    assert.match(binary.content[0].text, /logo\.bin.*没法直接当成文本读取/);
+    assert.match(binary.content[0].text, /download_artifact/);
     assert.match(binary.content[0].text, new RegExp(`${site.base}/a/${reportId}\\?v=2&f=logo\\.bin`));
 
     const missing = await agent.call("read_artifact", { id: reportId, path: "nope.txt" });
@@ -186,22 +195,136 @@ describe("本地 MCP 服务", () => {
     assert.match(unknown.content[0].text, /工件不存在/);
   });
 
-  it("大文件只读开头一段，并说明被截断了", async () => {
+  it("大文件分段读取，用 nextOffset 接着读能拼回完整内容", async () => {
     const big = path.join(site.dir, "big.txt");
-    fs.writeFileSync(big, `${"甲乙丙丁".repeat(80 * 1024)}\n末尾的内容\n`);
+    const content = `${"甲乙丙丁".repeat(80 * 1024)}\n末尾的内容\n`;
+    fs.writeFileSync(big, content);
     const published = await agent.data("publish_artifact", { path: "big.txt", title: "大文件" });
 
-    const result = await agent.call("read_artifact", { id: published.id, path: "big.txt" });
-    assert.deepEqual(JSON.parse(result.content[0].text), {
+    const pieces: string[] = [];
+    let offset = 0;
+    let firstMeta: Record<string, unknown> = {};
+    let lastMeta: Record<string, unknown> = {};
+    for (;;) {
+      const result = await agent.call("read_artifact", { id: published.id, path: "big.txt", offset });
+      assert.equal(result.isError, undefined);
+      const meta = JSON.parse(result.content[0].text) as Record<string, any>;
+      if (pieces.length === 0) firstMeta = meta;
+      lastMeta = meta;
+      assert.ok(!result.content[1].text.includes("\uFFFD"), "正好切在字中间时不会留下半个字");
+      pieces.push(result.content[1].text);
+      if (meta.nextOffset === null) break;
+      assert.ok(meta.nextOffset > offset, "nextOffset 要往前走");
+      offset = meta.nextOffset;
+    }
+    assert.deepEqual(firstMeta, {
       path: "big.txt",
       version: 1,
       kind: "text",
       sizeBytes: fs.statSync(big).size,
+      offset: 0,
       truncated: true,
+      nextOffset: 256 * 1024 - 1,
     });
-    assert.ok(result.content[1].text.length < 80 * 1024 * 4);
-    assert.ok(!result.content[1].text.includes("末尾的内容"));
-    assert.ok(!result.content[1].text.includes("\uFFFD"), "正好切在字中间时不会留下半个字");
+    assert.equal(pieces.length, 4);
+    assert.equal(pieces.join(""), content, "各段拼起来和原文件一模一样");
+    assert.equal(pieces[0].length < 80 * 1024 * 4, true);
+    assert.equal(lastMeta.truncated, false);
+    assert.equal(lastMeta.nextOffset, null);
+
+    const beyond = await agent.call("read_artifact", { id: published.id, path: "big.txt", offset: fs.statSync(big).size });
+    assert.equal(beyond.isError, true);
+    assert.match(beyond.content[0].text, /offset .* 超出文件大小/);
+  });
+
+  it("常见图片以 MCP 图片内容块返回，超过 8 MiB 时引导下载", async () => {
+    const bytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    fs.writeFileSync(path.join(site.dir, "pixel.png"), bytes);
+    const published = await agent.data("publish_artifact", { path: "pixel.png", title: "测试图片" });
+    const result = await agent.call("read_artifact", { id: published.id, path: "pixel.png" });
+    assert.equal(result.isError, undefined);
+    assert.deepEqual(JSON.parse(result.content[0].text), {
+      path: "pixel.png",
+      version: 1,
+      kind: "image",
+      sizeBytes: bytes.length,
+      mimeType: "image/png",
+    });
+    assert.deepEqual(result.content[1], { type: "image", data: bytes.toString("base64"), mimeType: "image/png" });
+
+    fs.writeFileSync(path.join(site.dir, "huge.png"), Buffer.alloc(8 * 1024 * 1024 + 1, 0));
+    const huge = await agent.data("publish_artifact", { path: "huge.png", title: "超限图片" });
+    const refused = await agent.call("read_artifact", { id: huge.id, path: "huge.png" });
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /超过 MCP 直接返回图片的 8\.0 MB 上限/);
+    assert.match(refused.content[0].text, /download_artifact/);
+
+    await agent.data("delete_artifact", { id: published.id, confirm: true });
+    await agent.data("delete_artifact", { id: huge.id, confirm: true });
+  });
+
+  it("download_artifact 按版本内相对路径保存到本地，默认不覆盖已有文件", async () => {
+    const root = fs.realpathSync(site.dir);
+    const singleOut = path.join(site.dir, "downloads-single");
+    const single = await agent.data("download_artifact", { id: reportId, path: "data.csv", out: "downloads-single" });
+    assert.equal(single.id, reportId);
+    assert.equal(single.version, 2);
+    assert.equal(single.out, path.join(root, "downloads-single"));
+    assert.equal(single.fileCount, 1);
+    assert.equal(single.filesTruncated, false);
+    assert.deepEqual(single.files, [
+      {
+        path: "data.csv",
+        localPath: path.join(root, "downloads-single", "data.csv"),
+        sizeBytes: fs.statSync(path.join(fixtures, "data.csv")).size,
+      },
+    ]);
+    assert.equal(fs.readFileSync(path.join(singleOut, "data.csv"), "utf8"), fs.readFileSync(path.join(fixtures, "data.csv"), "utf8"));
+
+    const allOut = path.join(site.dir, "downloads-all");
+    const all = await agent.data("download_artifact", { id: reportId, out: allOut });
+    assert.equal(all.fileCount, 5);
+    assert.equal(fs.readFileSync(path.join(allOut, "assets", "notes.md"), "utf8"), "# 备注\n\n数据来自财务系统。\n");
+    assert.deepEqual(fs.readFileSync(path.join(allOut, "logo.bin")), fs.readFileSync(path.join(fixtures, "logo.bin")));
+    assert.equal(fs.readFileSync(path.join(allOut, ".env.example"), "utf8"), "SECRET=\n");
+
+    fs.writeFileSync(path.join(allOut, "data.csv"), "本地修改");
+    const refused = await agent.call("download_artifact", { id: reportId, out: allOut });
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /已经存在[\s\S]*overwrite: true/);
+    assert.equal(fs.readFileSync(path.join(allOut, "data.csv"), "utf8"), "本地修改", "拒绝时不会改动已有文件");
+
+    const overwritten = await agent.data("download_artifact", { id: reportId, out: allOut, overwrite: true });
+    assert.equal(overwritten.fileCount, 5);
+    assert.equal(fs.readFileSync(path.join(allOut, "data.csv"), "utf8"), fs.readFileSync(path.join(fixtures, "data.csv"), "utf8"));
+  });
+
+  it("download_artifact 拒绝写到允许根目录外，也不能通过符号链接绕出去", async () => {
+    const outside = fs.mkdtempSync(path.join(site.dir, "..", `artkeep-outside-download-${process.pid}-`));
+    try {
+      const refused = await agent.call("download_artifact", { id: reportId, path: "data.csv", out: outside });
+      assert.equal(refused.isError, true);
+      assert.match(refused.content[0].text, /不在允许写入的目录里.*ARTKEEP_MCP_ROOT/);
+      assert.deepEqual(fs.readdirSync(outside), []);
+
+      if (process.platform !== "win32") {
+        const link = path.join(site.dir, "escape-link");
+        fs.symlinkSync(outside, link, "dir");
+        try {
+          const escaped = await agent.call("download_artifact", { id: reportId, path: "data.csv", out: "escape-link" });
+          assert.equal(escaped.isError, true);
+          assert.match(escaped.content[0].text, /不在允许写入的目录里/);
+          assert.deepEqual(fs.readdirSync(outside), []);
+        } finally {
+          fs.rmSync(link, { force: true });
+        }
+      }
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it("list_artifacts 按关键词和标签筛，带着链接", async () => {
@@ -366,7 +489,7 @@ describe("本地 MCP 服务", () => {
       for (let waited = 0; waited < 50 && !broken.stderr().includes("凭证没有效"); waited += 1) await delay(100);
       assert.match(broken.stderr(), /artkeep mcp: 连不上服务端，或者凭证没有效/);
       const { tools } = await broken.client.listTools();
-      assert.equal(tools.length, 9);
+      assert.equal(tools.length, 10);
       const failed = await broken.call("list_artifacts", {});
       assert.equal(failed.isError, true);
       assert.match(failed.content[0].text, /密钥没有效/);

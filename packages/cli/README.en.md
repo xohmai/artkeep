@@ -2,7 +2,7 @@
 
 CLI and local stdio MCP server for [Artkeep](https://xohmai.github.io/artkeep-landing/). [Deploy a server](https://github.com/xohmai/artkeep/blob/main/README.en.md#quick-start) · [简体中文](./README.md) · [Releases](https://github.com/xohmai/artkeep/releases)
 
-Requires **Node.js ≥ 22.12.0** (`comment`, `publish --baseline` and `comments` in `get --json` require v0.2.1+).
+Requires **Node.js ≥ 22.12.0** (`comment`, `publish --baseline` and `comments` in `get --json` require v0.2.1+; MCP `download_artifact`, paginated `read_artifact` and image reading require v0.3.0+).
 
 ## Sign in and check access
 
@@ -81,7 +81,7 @@ Sign in with the CLI under the same OS account and add this entry to your stdio 
 
 Restart the client and ask it to call `list_artifacts` with `{"limit":3}`. Without `ARTKEEP_MCP_ROOT`, local paths resolve from the MCP startup directory; prefer absolute paths inside the allowed root.
 
-- **Browse & read**: `list_artifacts`, `read_artifact` (text up to 256 KiB), `open_artifact`.
+- **Browse & read**: `list_artifacts`, `read_artifact` (text in 256 KiB pages via `nextOffset`; common images up to 8 MiB returned as image content), `download_artifact` (save a file or full snapshot to a local directory inside the allowed root), `open_artifact`.
 - **Collaborate**: `comment_list`, `comment_create`.
 - **Publish**: `publish_artifact` (`path`, plus `artifactId` and `baseline` to append a full snapshot).
 - **Access & cleanup**: `set_artifact_visibility`, `share_artifact` (`stop: true` to revoke), `delete_artifact` (`confirm: true`).

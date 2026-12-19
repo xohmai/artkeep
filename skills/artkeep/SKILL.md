@@ -46,13 +46,15 @@ MCP 等价调用 `publish_artifact`：
 1. **定位与读取**：用 `id` 或 `list --q` 找到目标，读取最新详情与全部评论，按下方规则提取 `baseline`：
    - CLI `artkeep get ID --json`：`Math.max(...versions.map(v => v.number))`
    - MCP `read_artifact` / Python `get ID`：顶层 `version`
-2. **拉取完整基线目录**：本地无当前版本副本时下载到新空目录（MCP 单文件读上限 256 KiB，遇截断或二进制请用 CLI/Python 下载原件）：
+2. **拉取完整基线目录**：本地无当前版本副本时下载到新空目录。MCP 用 `download_artifact`（`id`、`out` 必填，可加 `version`、`path`、`overwrite`），CLI/Python 用 `get --out`；大文件或二进制（PDF、Office、图片等）都通过下载后在本地读取，MCP `read_artifact` 的文本单次上限为 256 KiB（用 `nextOffset` 分段）：
 
 ```bash
 artkeep get "$id" --json > review.json
 base=$(node -p 'Math.max(...require("./review.json").versions.map(v => v.number))')
 artkeep get "$id" -v "$base" --out ./work --json
 ```
+
+MCP 等价调用 `download_artifact`：`{"id": "<id>", "version": 2, "out": "/absolute/path/to/work"}`（整个版本按相对路径保存；不传 `path` 即整版）。
 
 3. **修改并提交完整快照**：确认 `./work` 保留未改文件且包含本次修改（需用户确认的先展示 diff），再带基线发布：
 
@@ -64,7 +66,7 @@ artkeep publish "$id" ./work --main api.md --baseline "$base" --message "补充�
 
 ## 5. 常用协作与排错速查
 
-- **评论 / 打开**：`artkeep comment ID [TEXT] [-v N] --json`、`artkeep open ID [-v N] [--path P]`（MCP：`comment_list`、`comment_create`、`open_artifact`）。
+- **评论 / 打开 / 下载**：`artkeep comment ID [TEXT] [-v N] --json`、`artkeep open ID [-v N] [--path P]`、`artkeep get ID [--path P] --out DIR --json`（MCP：`comment_list`、`comment_create`、`open_artifact`、`download_artifact`、`read_artifact`）。
 - **可见范围与外链**：`artkeep visibility ID team|private`、`artkeep share ID --days 7 [--no-download] [--passphrase]`、`artkeep unshare ID --share SHARE_ID`。
 - **首次配置**：Node 环境执行 `npm install -g artkeep && artkeep login --server <地址>`；无 Node 环境通过环境变量 `ARTKEEP_SERVER`、`ARTKEEP_TOKEN` 配置管理员签发的密钥，**不要让用户在对话中粘贴明文密钥**。
 - **权限不足**：只读需 `read`，发布需 `read + publish`，写评论需 `comment`；报错时明确指出缺少的权限与下一步操作。
