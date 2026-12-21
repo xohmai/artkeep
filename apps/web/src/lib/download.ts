@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { ArtifactFile } from "./types";
 import { basename, formatBytes } from "./utils";
-import { contentUrl, type SharedAccess } from "./content";
+import { archiveUrl, contentUrl, type ArchiveTarget, type SharedAccess } from "./content";
 import { setSession } from "./session";
 
 export interface DownloadProgress {
@@ -140,5 +140,60 @@ export function downloadFile(file: ArtifactFile, access?: SharedAccess): void {
     })
     .finally(() => {
       clearProgress(file.id);
+    });
+}
+
+/** 整版打包下载在进度表里的唯一键 */
+export function archiveDownloadKey(target: ArchiveTarget): string {
+  return target.kind === "member"
+    ? `archive:${target.artifactId}:v${target.versionNumber}`
+    : `archive:shared:${target.access.token}`;
+}
+
+function archiveErrorMessage(status: number, shared: boolean): string {
+  if (status === 401) return "登录已过期，请重新登录后再试";
+  if (status === 403) return shared ? "这条链接只能在线查看，不能下载" : "你没有权限下载这个工件";
+  if (status === 404) return "文件不存在或已从磁盘移走，无法打包下载";
+  if (status === 410) return "这条分享链接已失效或被撤回";
+  if (status === 429) return "请求太频繁，请稍后再试";
+  return "压缩包准备失败，请稍后再试";
+}
+
+/** 整版打包下载（ZIP）：先发 HEAD 预检权限和文件存在性，通过后交由浏览器原生流式落盘，避免大包占满页面内存 */
+export function downloadArchive(target: ArchiveTarget, options: { fileCount: number }): void {
+  const key = archiveDownloadKey(target);
+  if (active.has(key)) return;
+
+  const url = archiveUrl(target);
+  const toastId = `download:${key}`;
+  setProgress(key, { loaded: 0, total: 0, percent: null });
+  toast.loading("正在准备压缩包…", { id: toastId });
+
+  void (async () => {
+    let response: Response;
+    try {
+      response = await fetch(url, { method: "HEAD" });
+    } catch {
+      throw new Error("连不上服务端，压缩包没有下载成功");
+    }
+    if (response.status === 401 && target.kind === "member") setSession(null);
+    if (!response.ok) {
+      throw new Error(archiveErrorMessage(response.status, target.kind === "shared"));
+    }
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast.success(`已开始下载压缩包（${options.fileCount} 个文件）`, { id: toastId, duration: 2500 });
+    await new Promise((resolve) => window.setTimeout(resolve, 600));
+  })()
+    .catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : "压缩包没有下载成功，请稍后再试", { id: toastId });
+    })
+    .finally(() => {
+      clearProgress(key);
     });
 }

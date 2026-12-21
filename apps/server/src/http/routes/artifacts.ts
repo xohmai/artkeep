@@ -15,6 +15,7 @@ import {
   parsePublishMeta,
   publish,
   requireFile,
+  requireVersionFiles,
   updateArtifactVisibility,
 } from "../../core/artifacts.ts";
 import { createMemberPreviewToken } from "../../core/preview.ts";
@@ -24,6 +25,7 @@ import { getLibraryMeta } from "../../core/library.ts";
 import { requireActor } from "../../core/policy.ts";
 import { assertSameOrigin, readJsonBody } from "../request.ts";
 import type { AppEnv } from "../request.ts";
+import { archiveResponse } from "../archive.ts";
 import { fileResponse } from "../content.ts";
 import { discardUpload, receiveUpload, type ReceivedUpload } from "../upload.ts";
 
@@ -167,6 +169,16 @@ export function artifactRoutes(): Hono<AppEnv> {
     const version = Number(c.req.param("version"));
     return c.json(createMemberPreviewToken(ctx, c.get("actor"), c.req.param("id"), version));
   });
+
+  /** 打包下载某个版本的全部文件（支持 HEAD 预检） */
+  const handleArchive = (c: Context<AppEnv>, artifactId: string, rawVersion: string, head: boolean) => {
+    const ctx = c.get("ctx");
+    const actor = requireActor(c.get("actor"), "read");
+    const target = requireVersionFiles(ctx, actor, artifactId, Number(rawVersion));
+    return archiveResponse(ctx, target, { head }, c.req.raw);
+  };
+  api.on("HEAD", "/artifacts/:id/versions/:version/archive", (c) => handleArchive(c, c.req.param("id"), c.req.param("version"), true));
+  api.get("/artifacts/:id/versions/:version/archive", (c) => handleArchive(c, c.req.param("id"), c.req.param("version"), false));
 
   /* ---------- 文件内容 ---------- */
 

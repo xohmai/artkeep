@@ -210,3 +210,27 @@ export async function openSharedFile(ctx: AppContext, token: string, access: Sha
   if (!file) throw new ApiError(403, "这个文件不在分享范围内", "forbidden");
   return { file, share };
 }
+
+/** 打包下载分享页最新版本：校验分享权限与允许下载设置 */
+export async function openSharedArchive(
+  ctx: AppContext,
+  token: string,
+  access: ShareAccess,
+  ip: string,
+): Promise<{ artifact: ArtifactRow; version: VersionRow; files: FileRow[]; share: ShareRow }> {
+  const { share, artifact } = await openShare(ctx, token, access, ip);
+  if (!share.allowDownload) throw new ApiError(403, "这条链接只能在线查看，不能下载", "forbidden");
+  const version = ctx.db
+    .select()
+    .from(versions)
+    .where(and(eq(versions.artifactId, artifact.id), eq(versions.number, artifact.latestVersion)))
+    .get();
+  if (!version) throw new ApiError(404, "分享的内容已经被删除", "not_found");
+  const versionFiles = ctx.db
+    .select()
+    .from(files)
+    .where(eq(files.versionId, version.id))
+    .all()
+    .sort((a, b) => a.path.localeCompare(b.path));
+  return { artifact, version, files: versionFiles, share };
+}

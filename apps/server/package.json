@@ -21,12 +21,14 @@
     "better-sqlite3": "^13.2.0",
     "busboy": "^1.6.0",
     "drizzle-orm": "^0.45.4",
-    "hono": "^5.0.1"
+    "hono": "^5.0.1",
+    "yazl": "^3.3.1"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/busboy": "^1.5.5",
     "@types/node": "^24.19.5",
+    "@types/yazl": "^3.3.1",
     "drizzle-kit": "^0.31.11",
     "typescript": "^5.9.0"
   }

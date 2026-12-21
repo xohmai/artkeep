@@ -5,7 +5,7 @@ import type { ArtifactFile, ArtifactVersion } from "@/lib/types";
 import { toast } from "sonner";
 import { ApiError } from "@/api";
 import { useArtifact } from "@/api/queries";
-import { downloadFile } from "@/lib/download";
+import { downloadArchive, downloadFile } from "@/lib/download";
 import { openHtmlInNewWindow } from "@/lib/content";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -185,6 +185,9 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
         onCopy={copyText}
         onTagClick={(tag) => void navigate({ from: "/", to: "/", search: { q: tag } })}
         onDownload={(target) => void onDownload(target)}
+        onDownloadArchive={() =>
+          downloadArchive({ kind: "member", artifactId: artifact.id, versionNumber: version.number }, { fileCount: version.files.length })
+        }
       />
 
       {/* 平板和手机：一次只看一块，用标签切换 */}

@@ -7,6 +7,7 @@ import {
   Download,
   ExternalLink,
   FileSearch,
+  FolderArchive,
   Hourglass,
   Link2Off,
   LoaderCircle,
@@ -18,9 +19,9 @@ import {
 import type { ArtifactFile, SharedArtifact } from "@/lib/types";
 import { ApiError } from "@/api";
 import { usePreviewToken, useShared, type ShareCredential } from "@/api/queries";
-import { downloadFile, useDownloadProgress } from "@/lib/download";
+import { archiveDownloadKey, downloadArchive, downloadFile, useDownloadProgress } from "@/lib/download";
 import { LINKS } from "@/lib/links";
-import { openHtmlInNewWindow, previewFileUrl, type PreviewTarget, type SharedAccess } from "@/lib/content";
+import { openHtmlInNewWindow, previewFileUrl, type ArchiveTarget, type PreviewTarget, type SharedAccess } from "@/lib/content";
 import { useSession } from "@/lib/session";
 import { basename, cn, dirname, formatBytes, formatExpiry, formatDate, formatRelativeTime } from "@/lib/utils";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -273,6 +274,8 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
   const file = files.find((item) => item.path === path) ?? main;
   const downloadProgress = useDownloadProgress(file?.id);
   const downloading = downloadProgress !== null;
+  const archiveTarget: ArchiveTarget = { kind: "shared", access };
+  const archiveBusy = useDownloadProgress(archiveDownloadKey(archiveTarget)) !== null;
   const previewTarget: PreviewTarget = { kind: "shared", access };
   const openUrl = (() => {
     if (file?.kind !== "html" || !version) return null;
@@ -299,11 +302,12 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
   const totalSize = files.reduce((sum, item) => sum + item.size, 0);
 
   const onDownload = (target: ArtifactFile) => downloadFile(target, access);
+  const onDownloadArchive = () => downloadArchive(archiveTarget, { fileCount: files.length });
 
   return (
     <ShareFrame>
       <header className="shrink-0 border-b border-line px-4 py-3 lg:px-6">
-        <div className="flex items-start gap-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
           <KindIcon kind={main?.kind ?? "other"} path={version.mainPath} size="lg" showExt className="mt-0.5 hidden sm:inline-grid" />
           <div className="min-w-0 flex-1">
             <h1 className="line-clamp-2 font-serif text-[20px] leading-[1.3] font-semibold text-foreground sm:text-[22px]" title={artifact.title}>
@@ -338,6 +342,20 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
               </div>
             )}
           </div>
+          {data.allowDownload && files.length > 1 && (
+            <div className="flex shrink-0 items-center">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={archiveBusy}
+                onClick={onDownloadArchive}
+                title={`打包下载全部 ${files.length} 个文件（${formatBytes(totalSize)}）`}
+              >
+                {archiveBusy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <FolderArchive aria-hidden="true" />}
+                <span>{archiveBusy ? "准备中…" : "下载全部 (.zip)"}</span>
+              </Button>
+            </div>
+          )}
         </div>
       </header>
 

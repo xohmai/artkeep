@@ -62,6 +62,20 @@ export function contentUrl(file: Pick<ArtifactFile, "contentId">, access?: Share
   return suffix ? `${base}?${suffix}` : base;
 }
 
+/** 整版打包下载的请求目标 */
+export type ArchiveTarget =
+  | { kind: "member"; artifactId: string; versionNumber: number }
+  | { kind: "shared"; access: SharedAccess };
+
+/** 整版 ZIP 打包下载的地址。成员靠 Cookie，分享页带上取内容凭证 */
+export function archiveUrl(target: ArchiveTarget): string {
+  if (target.kind === "member") {
+    return `/api/artifacts/${encodeURIComponent(target.artifactId)}/versions/${target.versionNumber}/archive`;
+  }
+  const params = new URLSearchParams({ k: target.access.accessKey });
+  return `/api/shared/${encodeURIComponent(target.access.token)}/archive?${params.toString()}`;
+}
+
 /* ---------- 预览器要的内容形状 ---------- */
 
 /** 单元格：字面量，或者带公式的单元格（f 是公式，v 是算出来的值；没存结果时 v 是空串） */

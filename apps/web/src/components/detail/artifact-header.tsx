@@ -6,6 +6,7 @@ import {
   Download,
   Ellipsis,
   FilePlus2,
+  FolderArchive,
   GitCompare,
   Hash,
   Link2,
@@ -15,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Artifact, ArtifactDetail, ArtifactFile, ArtifactVersion } from "@/lib/types";
-import { useDownloadProgress } from "@/lib/download";
+import { archiveDownloadKey, useDownloadProgress } from "@/lib/download";
 import { basename, formatBytes, formatDate, formatRelativeTime } from "@/lib/utils";
 import { KindIcon } from "@/components/kind-icon";
 import { Dot, SourceTag, TagChip, UserAvatar, VersionBadge, VisibilityBadge } from "@/components/bits";
@@ -50,6 +51,7 @@ interface ArtifactHeaderProps {
   onCopy: (value: string, label: string, anchor?: HTMLElement | null) => void;
   onTagClick: (tag: string) => void;
   onDownload: (file: ArtifactFile) => void;
+  onDownloadArchive: () => void;
 }
 
 /** 详情页顶部：标题、版本与来源、标签，以及评论、分享、下载和更多操作。 */
@@ -70,6 +72,7 @@ export function ArtifactHeader({
   onCopy,
   onTagClick,
   onDownload,
+  onDownloadArchive,
 }: ArtifactHeaderProps) {
   const isLatest = version.number === latest.number;
   const me = useCurrentUser();
@@ -80,7 +83,10 @@ export function ArtifactHeader({
   const main = version.files.find((item) => item.path === version.mainPath) ?? version.files[0];
   const fileDownload = useDownloadProgress(file?.id);
   const mainDownload = useDownloadProgress(main?.id);
-  const activeDownload = fileDownload ?? mainDownload;
+  const archiveDownload = useDownloadProgress(
+    archiveDownloadKey({ kind: "member", artifactId: artifact.id, versionNumber: version.number }),
+  );
+  const activeDownload = fileDownload ?? mainDownload ?? archiveDownload;
   const totalSize = version.files.reduce((sum, item) => sum + item.size, 0);
   const author = detail.authors[version.authorId];
   const activeShares = detail.shares.filter((share) => shareStatus(share) === "active").length;
@@ -186,7 +192,7 @@ export function ArtifactHeader({
                 <ChevronDown className="text-primary-foreground/60" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuContent align="end" className="w-72">
               <DropdownMenuLabel>下载原件</DropdownMenuLabel>
               {file && (
                 <DropdownMenuItem disabled={fileDownload !== null} onSelect={() => onDownload(file)}>
@@ -210,6 +216,18 @@ export function ArtifactHeader({
                     </span>
                   )}
                 </DropdownMenuItem>
+              )}
+              {version.files.length > 1 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={archiveDownload !== null} onSelect={onDownloadArchive}>
+                    {archiveDownload ? <LoaderCircle className="animate-spin text-copper-text-dim!" /> : <FolderArchive />}
+                    <span className="truncate">下载全部 (.zip)</span>
+                    <span className="ml-auto pl-3 text-xs text-fg-4 tnum">
+                      {archiveDownload ? "准备中…" : `${version.files.length} 个 · ${formatBytes(totalSize)}`}
+                    </span>
+                  </DropdownMenuItem>
+                </>
               )}
             </DropdownMenuContent>
           </DropdownMenu>

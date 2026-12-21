@@ -675,3 +675,25 @@ export function requireFile(ctx: AppContext, actor: Actor, fileId: string): { fi
   assertCanViewArtifact(actor, artifact);
   return { file, artifact };
 }
+
+/** 打包下载某个版本之前先确认工件和版本存在，以及当前用户有权访问 */
+export function requireVersionFiles(
+  ctx: AppContext,
+  actor: Actor,
+  artifactId: string,
+  versionNumber: number,
+): { artifact: ArtifactRow; version: VersionRow; files: FileRow[] } {
+  if (!Number.isInteger(versionNumber) || versionNumber < 1) {
+    throw new ApiError(400, "版本号要是从 1 开始的整数", "bad_request");
+  }
+  const artifact = requireArtifact(ctx.db, artifactId);
+  assertCanViewArtifact(actor, artifact);
+  const version = ctx.db
+    .select()
+    .from(versions)
+    .where(and(eq(versions.artifactId, artifact.id), eq(versions.number, versionNumber)))
+    .get();
+  if (!version) throw new ApiError(404, "版本不存在", "not_found");
+  const versionFiles = ctx.db.select().from(files).where(eq(files.versionId, version.id)).all().sort(byPath);
+  return { artifact, version, files: versionFiles };
+}
