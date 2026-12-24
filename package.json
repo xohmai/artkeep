@@ -2,6 +2,7 @@
   "name": "artkeep-monorepo",
   "private": true,
   "version": "0.0.0",
+  "description": "Artkeep 是个人与团队的自托管私有文件空间，支持浏览器预览、版本管理和 AI 协作。",
   "homepage": "https://xohmai.github.io/artkeep-landing/",
   "packageManager": "pnpm@10.33.2",
   "engines": {

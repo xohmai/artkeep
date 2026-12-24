@@ -1,16 +1,20 @@
 # artkeep
 
-CLI and local stdio MCP server for [Artkeep](https://xohmai.github.io/artkeep-landing/). [Deploy a server](https://github.com/xohmai/artkeep/blob/main/README.en.md#quick-start) · [简体中文](./README.md) · [Releases](https://github.com/xohmai/artkeep/releases)
+Connect to your [Artkeep](https://xohmai.github.io/artkeep-landing/) site from the terminal or a local stdio MCP client. You and your agents can publish folders, retrieve specific versions and read review comments.
+
+[Deploy a server](https://github.com/xohmai/artkeep/blob/main/README.en.md#quick-start) · [简体中文](./README.md) · [Releases](https://github.com/xohmai/artkeep/releases)
 
 Requires **Node.js ≥ 22.12.0** (`comment`, `publish --baseline` and `comments` in `get --json` require v0.2.1+; MCP `download_artifact`, paginated `read_artifact` and image reading require v0.3.0+).
 
 ## Sign in and check access
 
+Run this in Bash or Zsh. Enter the URL of your own Artkeep site when prompted, then authorize the login in your browser. If your team hosts Artkeep, ask your administrator for the URL and an account.
+
 ```bash
-npm install -g artkeep
-artkeep login --server http://localhost:8787
-artkeep whoami
-artkeep list --limit 3 --json
+npm install -g artkeep &&
+  printf 'Artkeep URL: ' && read -r server && [ -n "$server" ] &&
+  artkeep login --server "$server" &&
+  artkeep whoami && artkeep list --limit 3 --json
 ```
 
 Credentials resolve in order: `--server` / `--token` → `ARTKEEP_SERVER` / `ARTKEEP_TOKEN` → `--config` / `ARTKEEP_CONFIG` / `~/.artkeep`. Use `ARTKEEP_NO_BROWSER=1` on headless machines. `logout` clears the local file only; revoke keys in Admin Settings.

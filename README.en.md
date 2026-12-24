@@ -1,17 +1,27 @@
 # Artkeep
 
-[Website](https://xohmai.github.io/artkeep-landing/) · [简体中文](./README.md) · **English** · [CLI and MCP](./packages/cli/README.en.md) · [Operations guide](./docs/operations.md) · [Releases](https://github.com/xohmai/artkeep/releases)
+**A private file space for individuals and teams, hosted on your own server.** Upload a file or a folder once. Open the same link on another computer, or give an AI assistant the artifact ID and version so it can pick up where you left off.
 
-**A self-hosted artifact library for you and your agents.** Publish technical docs, code, datasets and interactive web pages as versioned artifacts. Teammates comment on specific versions; agents read feedback and ship updates at the same permanent URL.
+[Website](https://xohmai.github.io/artkeep-landing/) · [简体中文](./README.md) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [CLI and MCP](./packages/cli/README.en.md) · [Operations guide](./docs/operations.md) · [Releases](https://github.com/xohmai/artkeep/releases)
 
-An artifact holds a single file or a complete folder with relative paths intact. Preview Markdown, code, JSON, PDF, Word, Excel, CSV, images, audio, video and sandboxed multi-file HTML directly in the browser. Presentations and encrypted PDFs require downloading the original.
+<picture>
+  <source media="(max-width: 540px) and (prefers-color-scheme: dark)" srcset="./docs/examples/order-export/review-mobile-dark.webp">
+  <source media="(max-width: 540px)" srcset="./docs/examples/order-export/review-mobile-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/examples/order-export/review-dark.webp">
+  <img src="./docs/examples/order-export/review-light.webp" alt="Comments on an order export spec. The reviewer requests a 10,000-order limit on v1 and confirms the change on v2.">
+</picture>
+
+An **artifact** can be a single file or a whole folder. Publish a spec, an Excel sheet and an HTML prototype together to give them one link and one ID while preserving their relative paths.
+
+- **Preview files in your browser.** Open Markdown, code, JSON, PDF, Word, Excel, CSV, images, audio and video. Multi-file HTML runs in a sandbox. Download presentations and encrypted PDFs to view them locally.
+- **Switch computers.** Sign in to the same site, search by title or ID, and download a file or a whole folder. The permanent link opens the latest version. You can also retrieve an older version.
+- **Hand work to an AI assistant.** An authorized agent can use the CLI or MCP to read files and comments, work from a specific version and publish its results back to your site.
 
 ## Quick start
 
-> [!TIP]
-> **Already on a team instance?** Get the URL and an account from your admin, then jump to [Publish your first artifact](#publish-your-first-artifact) or [Connect an agent](#connect-an-agent). Browser uploads require no local Node.js.
+**Already have a site?** Open your Artkeep URL. If you need an account, ask your team administrator. You can [upload from the browser](#publish-your-first-artifact) without installing Node.js.
 
-Self-hosting requires Git and Docker Compose (publishes port `8787` by default):
+**Hosting your own site?** Install Git, Docker and Docker Compose. The default configuration publishes port `8787`. **The first person to register becomes the administrator.** Restrict access to that port before starting the service and keep it restricted until you register.
 
 ```bash
 git clone https://github.com/xohmai/artkeep.git
@@ -20,77 +30,76 @@ docker compose up -d
 curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8787/api/health
 ```
 
-Once `/api/health` returns `{"ok":true}`, open <http://localhost:8787> (or your actual URL) and register the first account.
+When the health check returns `{"ok":true}`, open <http://localhost:8787> on the host and register. Public signup closes automatically. Administrators can add teammates under **Admin / Members**.
 
-> [!IMPORTANT]
-> **The first registered account becomes the administrator**, and public signup closes automatically. Restrict port `8787` during setup, then add teammates under Admin → Members.
-
-A single container persists SQLite, uploaded files and the signing secret under `/data`. For reverse proxies, environment variables and backups, see the [Operations guide](./docs/operations.md).
+For access from other devices, use a server address they can reach. When using a domain or reverse proxy, configure `ARTKEEP_ORIGIN` and HTTPS. By default, the volume mounted at `/data` holds the SQLite database, original files and signing secret. See the [operations guide](./docs/operations.md).
 
 ## Publish your first artifact
 
-Try a review loop on a fictional `GET /v1/projects` spec: [download the v1 sample](https://xohmai.github.io/artkeep-landing/assets/projects-api.zip) or create a minimal folder:
-
-```bash
-mkdir -p projects-api/examples
-printf '%s\n' '# Projects API' '' '`GET /v1/projects`' '' \
-  'Pass `next_cursor` as `cursor` on the next request.' > projects-api/api.md
-printf '%s\n' '{"items":[{"id":"p1"}],"next_cursor":"p1"}' > projects-api/examples/first.json
-```
-
-1. **Publish v1**: Click Upload, drop `projects-api`, pick `api.md` as the main file and publish (private by default). Save the permanent URL.
-2. **Comment on v1**: Switch to team visibility for a reviewer or leave a test comment: *"When should pagination stop? Document `next_cursor: null` and add a last-page response."*
-3. **Append v2**: Hand the URL to an agent or update `api.md` and add `examples/last.json`, then upload the complete folder via More → Append version.
-4. **Verify at the same URL**: Reopen the original link to see v2 and all three files; click the `v1` badge next to the comment to revisit the first draft. See the [CLI walkthrough](./packages/cli/README.en.md#review-an-api-document).
-
-> [!WARNING]
-> **Every version is a full snapshot.** Always upload the complete folder—omitted files remain only in older versions. Pass the latest version number as `baseline` to prevent overwriting concurrent updates.
+1. Sign in to your site and click **Upload**. Select a file or drop a folder. For a multi-file upload, choose the main file to preview first.
+2. Enter a title and check visibility. Choose **Private** for personal work, then click **Publish**.
+3. Save the link or ID. Open the link on another computer signed in to the same site, or give the ID to a connected agent.
 
 ## Connect an agent
 
-| Environment | Recommended setup | Requirement |
-| --- | --- | --- |
-| Coding agent with terminal | **CLI + Agent Skill** | Node.js ≥ 22.12.0 |
-| No Node.js | **Bundled Python script** | Python 3.8+ (stdlib only) |
-| Local stdio MCP client | **Local MCP server** | Node.js ≥ 22.12.0 |
+### Ask your agent to set up access
 
-### CLI & Skill (Recommended)
+If your agent can run terminal commands, send it the following request. Check the site and authorization code in your browser before granting access. Keep passwords and API keys out of the conversation.
 
-```bash
-npm install -g artkeep
-artkeep login --server http://localhost:8787
-artkeep whoami
-npx skills add xohmai/artkeep
-```
+> Ask me for my Artkeep site URL. Check whether the artkeep CLI is already installed and signed in to that site. If needed, install the artkeep npm package, run `artkeep login --server` with my site URL and wait for me to authorize the login in my browser. Verify read access with `artkeep whoami` and `artkeep list --limit 1`. Report only the site and account.
 
-### Python without Node.js
+### Set up access yourself
 
-Copy the [Skill directory](./skills/artkeep/), request an API key from your admin and configure `ARTKEEP_SERVER` and `ARTKEEP_TOKEN`:
+The CLI and local MCP server require Node.js 22.12 or later. Run this in Bash or Zsh and enter the URL you normally use to sign in. A remote agent must be able to reach it from its own machine.
 
 ```bash
-python3 skills/artkeep/scripts/artkeep_api.py whoami
-python3 skills/artkeep/scripts/artkeep_api.py list --limit 3
+npm install -g artkeep &&
+  printf 'Artkeep URL: ' && read -r server && [ -n "$server" ] &&
+  artkeep login --server "$server" &&
+  artkeep whoami && artkeep list --limit 1
 ```
 
-### Local MCP clients
+| Environment | Next step |
+| --- | --- |
+| Coding agent with a terminal | Run `npx skills add xohmai/artkeep` in your project to install the [Agent Skill](./skills/artkeep/) |
+| Local stdio client | Configure the client to run `artkeep mcp` under the same OS account to reuse CLI credentials. See [MCP configuration](./packages/cli/README.en.md#local-mcp-server) |
+| No Node.js | Use the [Python 3.8+ script](./skills/artkeep/scripts/artkeep_api.py) with `ARTKEEP_SERVER` and `ARTKEEP_TOKEN` |
 
-After signing in with the CLI, configure `artkeep mcp` (set `ARTKEEP_MCP_ROOT` for cross-project publishing). See [CLI and MCP](./packages/cli/README.en.md#local-mcp-server).
+## From requirements to delivery
 
-Verify read-only access first, then send the artifact URL with this prompt:
+[Download the bulk order export example](./docs/examples/order-export/order-export.zip?raw=true) and unzip it. The sample files are in Chinese. They include two versions of a spec, an offline HTML prototype, an Excel field list and a separate delivery folder. You can try the whole flow on your own by writing the review comments yourself.
 
-> Read the latest version and comments of this artifact. Document the pagination stop condition and add `examples/last.json` while keeping the first example. Show me the diff first; once approved, append the complete folder using the version you read as `baseline`, and return the original URL and new version number.
+1. **Publish the draft.** Ask an agent to publish `v1/` or upload it in the browser. Choose `需求文档.md` as the main file and save the artifact ID.
+2. **Confirm a version.** For team review, enable team access and send the regular link to a reviewer. They comment on v1 asking for a limit of 10,000 orders per export. Append the entire `v2/` folder to the same artifact. The reviewer reopens the link, checks that the prototype accepts 10,000 orders and blocks 10,001, then confirms v2 in a comment.
+3. **Implement from v2.** The developer gives their own agent the ID and confirmed version. The agent reads the v2 comments, spec, prototype and field list. Specifying v2 keeps the implementation tied to the reviewed version even if someone publishes v3.
+4. **Publish the results.** Replace `78szmc` in the documents and report under `delivery/` with your own spec ID. Publish the folder as a new artifact with `测试报告.html` as its main file. Give the tester both IDs and version numbers. The report covers prototype interactions only. Verify the API, permissions and exported file in the actual application.
+
+To reproduce step 3 in the CLI, enter your spec ID. The commands list the comments on v2 and download that version into a new directory.
+
+```bash
+printf 'Artifact ID: ' && read -r id && [ -n "$id" ] &&
+  artkeep comment "$id" -v 2 &&
+  artkeep get "$id" -v 2 --out ./orders-v2
+```
+
+> [!IMPORTANT]
+> Every version is a complete snapshot. Omitted files remain only in older versions. Before appending, have the agent read the latest version and comments, then pass the version it just read as `--baseline`. If someone else publishes first, fetch the latest files and merge the changes. See the [CLI review walkthrough](./packages/cli/README.en.md#review-an-api-document).
 
 ## Visibility and sharing
 
-- **Workspace access**: New artifacts default to **private** (creator and admins only; default configurable in Admin Settings). **Team** artifacts let all signed-in members view, comment, append and share.
-- **Public links**: Open the latest version without login, with optional expiry, passphrase and download toggle.
+Regular links and IDs identify an artifact. People and agents still need permission to access it.
 
-> [!WARNING]
-> **Switching back to private does not revoke existing public links.** Revoke them explicitly in the sharing panel or via `artkeep unshare`.
+| Access | Who can open the artifact |
+| --- | --- |
+| Private | The creator and administrators. This is the initial default, which administrators can change |
+| Team | All signed-in members of the site can view, comment, append versions and share |
+| Public link | Anyone with a valid link can open the latest version without signing in. You can set an expiry, a passphrase and download permissions |
+
+**Switching back to private leaves existing public links active.** Revoke them separately in the sharing panel or with `artkeep unshare`.
 
 ## Development
 
-Requires Node.js ≥ 24 and pnpm (see [package.json](./package.json)):
+Use Node.js 24 or later and the pnpm version specified in [package.json](./package.json).
 
 ```bash
 pnpm install

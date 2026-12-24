@@ -14,11 +14,13 @@ CLI 与本地 MCP 共用 `artkeep` 包，要求 **Node.js ≥ 22.12.0**（`comme
 
 ## 登录与验证
 
+在 Bash 或 Zsh 中运行以下命令，按提示输入自己的 Artkeep 站点地址，在浏览器中核对并授权。使用团队站点时，请向管理员获取网址和账号。
+
 ```bash
-npm install -g artkeep
-artkeep login --server http://localhost:8787   # 远程部署替换为实际地址
-artkeep whoami
-artkeep list --limit 3 --json
+npm install -g artkeep &&
+  printf 'Artkeep URL: ' && read -r server && [ -n "$server" ] &&
+  artkeep login --server "$server" &&
+  artkeep whoami && artkeep list --limit 3 --json
 ```
 
 凭证优先级：`--server` / `--token` > 环境变量 `ARTKEEP_SERVER` / `ARTKEEP_TOKEN` > `--config` / `ARTKEEP_CONFIG` / `~/.artkeep`（权限 `0600`）。远程无浏览器环境可设 `ARTKEEP_NO_BROWSER=1`。

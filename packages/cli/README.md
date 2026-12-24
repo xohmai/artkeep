@@ -1,16 +1,20 @@
 # artkeep
 
-[Artkeep](https://xohmai.github.io/artkeep-landing/) 的命令行工具与本地 stdio MCP 服务。[部署服务端](https://github.com/xohmai/artkeep#快速开始) · [完整速查](https://github.com/xohmai/artkeep/blob/main/docs/reference.md) · [English](./README.en.md) · [版本更新](https://github.com/xohmai/artkeep/releases)
+通过命令行或本地 stdio MCP 服务连接你的 [Artkeep](https://xohmai.github.io/artkeep-landing/) 站点。你和 AI 都可以发布目录、按版本取回文件和查看评论。
+
+[部署服务端](https://github.com/xohmai/artkeep#快速开始) · [完整速查](https://github.com/xohmai/artkeep/blob/main/docs/reference.md) · [English](./README.en.md) · [版本更新](https://github.com/xohmai/artkeep/releases)
 
 要求 **Node.js ≥ 22.12.0**（`comment`、`publish --baseline` 与 `get --json` 评论字段自 v0.2.1 起支持；MCP 的 `download_artifact`、`read_artifact` 分页与图片读取自 v0.3.0 起支持）。
 
 ## 安装与登录
 
+在 Bash 或 Zsh 中运行以下命令，按提示输入自己的 Artkeep 站点地址，在浏览器中核对并授权。使用团队站点时，请向管理员获取网址和账号。
+
 ```bash
-npm install -g artkeep
-artkeep login --server http://localhost:8787
-artkeep whoami
-artkeep list --limit 3 --json
+npm install -g artkeep &&
+  printf 'Artkeep URL: ' && read -r server && [ -n "$server" ] &&
+  artkeep login --server "$server" &&
+  artkeep whoami && artkeep list --limit 3 --json
 ```
 
 凭证按顺序读取：`--server` / `--token` → 环境变量 `ARTKEEP_SERVER` / `ARTKEEP_TOKEN` → `--config` / `ARTKEEP_CONFIG` / `~/.artkeep`。无浏览器环境可设 `ARTKEEP_NO_BROWSER=1`。

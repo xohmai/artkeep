@@ -1,7 +1,7 @@
 {
   "name": "artkeep",
   "version": "0.3.0",
-  "description": "Artkeep 的命令行和本地 MCP 服务：把文件、文档和数据发布到自己的工件库",
+  "description": "通过 Artkeep CLI 和本地 MCP 服务发布目录、取回指定版本，或让 AI 根据评论更新文件。",
   "keywords": [
     "artkeep",
     "artifacts",
