@@ -4,7 +4,7 @@
 
 [部署服务端](https://github.com/xohmai/artkeep#快速开始) · [完整速查](https://github.com/xohmai/artkeep/blob/main/docs/reference.md) · [English](./README.en.md) · [版本更新](https://github.com/xohmai/artkeep/releases)
 
-要求 **Node.js ≥ 22.12.0**（`comment`、`publish --baseline` 与 `get --json` 评论字段自 v0.2.1 起支持；MCP 的 `download_artifact`、`read_artifact` 分页与图片读取自 v0.3.0 起支持）。
+要求 **Node.js ≥ 22.12.0**（`comment`、`publish --baseline` 与 `get --json` 评论字段自 v0.2.1 起支持；MCP 的 `download_artifact`、`read_artifact` 分页与图片读取自 v0.3.0 起支持；`update` / `update_artifact` 编辑标题、描述、标签与项目自 v0.4.0 起支持）。
 
 ## 安装与登录
 
@@ -26,6 +26,7 @@ npm install -g artkeep &&
 | 命令 | 说明 |
 | --- | --- |
 | `publish PATH...` / `publish ID PATH... --baseline N` | 新建工件或带基线追加完整快照。支持 `--title`、`--main`、`--project`、`--tag`、`--message`、`--private` / `--team`。 |
+| `update ID [元信息参数]` | 修改标题、描述、标签、项目或可见范围，不生成新版本。支持 `--title`、`--description`、`--clear-description`、`--tag` / `--add-tag` / `--remove-tag` / `--clear-tags`、`--project` / `--clear-project`、`--private` / `--team`。 |
 | `list --q projects` | 检索与筛选，支持 `--project`、`--kind`、`--tag`、`--visibility`、`--range`、`--sort`、`--limit`、`--all`。 |
 | `get ID [-v N] [--path P] [--out DIR]` | 查看详情、输出文本（≤ 5 MiB）或下载文件 / 整版快照。 |
 | `open ID [-v N] [--path P]` | 在浏览器打开指定版本或文件。 |
@@ -63,7 +64,7 @@ npm install -g artkeep &&
 
 - **检索与查看**：`list_artifacts`、`read_artifact`（文本单次 256 KiB、按 `nextOffset` 分段；常见图片 ≤ 8 MiB 直接返回）、`download_artifact`（把文件或整版下载到允许根目录内的本地目录）、`open_artifact`
 - **评审协作**：`comment_list`、`comment_create`
-- **发布与更新**：`publish_artifact`（追加时传 `artifactId` 与 `baseline`）
+- **发布与更新**：`publish_artifact`（追加时传 `artifactId` 与 `baseline`）、`update_artifact`（修改标题、描述、标签、项目或可见范围，不生成新版本）
 - **权限与清理**：`set_artifact_visibility`、`share_artifact`、`delete_artifact`
 
 [Apache-2.0](https://github.com/xohmai/artkeep/blob/main/LICENSE)

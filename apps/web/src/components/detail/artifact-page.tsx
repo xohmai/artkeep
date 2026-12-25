@@ -20,6 +20,7 @@ import { PreviewPane } from "./preview-pane";
 import { CommentsPanel } from "./comments-panel";
 import { ShareDialog } from "./share-dialog";
 import { CompareDialog } from "./compare-dialog";
+import { EditArtifactDialog } from "./edit-dialog";
 import { DeleteDialog } from "./delete-dialog";
 
 export interface ArtifactView {
@@ -56,6 +57,7 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
   const query = useArtifact(artifactId);
   const [shareOpen, setShareOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(defaultCommentsOpen);
   const [tab, setTab] = useState<MobileTab>("preview");
@@ -179,6 +181,7 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
         }}
         onShare={() => setShareOpen(true)}
         onCompare={() => setCompareOpen(true)}
+        onEdit={() => setEditOpen(true)}
         onAppend={() => void navigate({ to: "/publish", search: { artifact: artifact.id } })}
         onDelete={() => setDeleteOpen(true)}
         onBackToLatest={() => selectVersion(latest.number)}
@@ -259,6 +262,7 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
 
       <ShareDialog open={shareOpen} onOpenChange={setShareOpen} detail={detail} />
       <CompareDialog open={compareOpen} onOpenChange={setCompareOpen} artifact={artifact} />
+      <EditArtifactDialog open={editOpen} onOpenChange={setEditOpen} detail={detail} />
       <DeleteDialog open={deleteOpen} onOpenChange={setDeleteOpen} artifact={artifact} shares={detail.shares} onDeleted={() => void navigate({ to: "/" })} />
     </div>
   );

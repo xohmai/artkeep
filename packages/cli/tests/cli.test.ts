@@ -544,6 +544,82 @@ describe("命令行", () => {
     await site.cli(["delete", created.id, "--yes"]);
   });
 
+  it("update 可修改标题、描述、标签、项目与可见范围，并校验互斥和空参数", async () => {
+    const file = path.join(site.dir, "update-target.txt");
+    fs.writeFileSync(file, "hello\n");
+    const created = json(
+      await site.cli([
+        "publish",
+        file,
+        "--title",
+        "原始标题",
+        "--description",
+        "原始描述",
+        "--tag",
+        "草稿",
+        "--tag",
+        "周报",
+        "--project",
+        "旧项目",
+        "--json",
+      ]),
+    );
+
+    // 无参数报错
+    const empty = await site.cli(["update", created.id]);
+    assert.equal(empty.code, 1);
+    assert.match(empty.stderr, /至少指定一项/);
+
+    // 互斥参数报错
+    assert.equal((await site.cli(["update", created.id, "--team", "--private"])).code, 1);
+    assert.equal((await site.cli(["update", created.id, "--description", "a", "--clear-description"])).code, 1);
+    assert.equal((await site.cli(["update", created.id, "--project", "a", "--clear-project"])).code, 1);
+    assert.equal((await site.cli(["update", created.id, "--tag", "a", "--add-tag", "b"])).code, 1);
+    assert.equal((await site.cli(["update", created.id, "--clear-tags", "--remove-tag", "a"])).code, 1);
+
+    // 增删标签 + 改标题/描述/项目/可见范围
+    const updated = json(
+      await site.cli([
+        "update",
+        created.id,
+        "--title",
+        "定稿标题",
+        "--description",
+        "定稿描述",
+        "--add-tag",
+        "已确认",
+        "--remove-tag",
+        "草稿",
+        "--project",
+        "新项目",
+        "--team",
+        "--json",
+      ]),
+    );
+    assert.equal(updated.id, created.id);
+    assert.equal(updated.title, "定稿标题");
+    assert.equal(updated.description, "定稿描述");
+    assert.deepEqual(updated.tags, ["周报", "已确认"]);
+    assert.equal(updated.project, "新项目");
+    assert.equal(updated.visibility, "team");
+    assert.equal(updated.url, `${site.base}/a/${created.id}`);
+
+    // 全量替换标签 + 人类可读输出
+    const replaced = await site.cli(["update", created.id, "--tag", "归档", "--private"]);
+    assert.equal(replaced.code, 0, replaced.stderr);
+    assert.match(replaced.stdout, /已更新「定稿标题」/);
+    assert.match(replaced.stdout, /#归档/);
+    assert.match(replaced.stdout, /仅自己可见/);
+
+    // 清空描述、标签、移出项目
+    const cleared = json(await site.cli(["update", created.id, "--clear-description", "--clear-tags", "--clear-project", "--json"]));
+    assert.equal(cleared.description, "");
+    assert.deepEqual(cleared.tags, []);
+    assert.equal(cleared.project, null);
+
+    await site.cli(["delete", created.id, "--yes"]);
+  });
+
   /* ---------- 删除 ---------- */
 
   it("删除前要确认：不是终端又没写 --yes 就拒绝，工件还在", async () => {

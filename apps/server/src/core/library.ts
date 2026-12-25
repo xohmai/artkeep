@@ -24,9 +24,9 @@ import { asObject, bad, optionalDays, optionalString } from "../lib/validate.ts"
 const num = (value: unknown): number => Number(value) || 0;
 const sumSize = sql<number>`coalesce(sum(${files.size}), 0)`.mapWith(Number);
 
-/** 每个筛选项对应的操作：追加版本归到发布，撤回和可见范围变更归到分享 */
+/** 每个筛选项对应的操作：追加版本和编辑信息归到发布，撤回和可见范围变更归到分享 */
 const CATEGORY_ACTIONS: Record<AuditCategory, AuditAction[]> = {
-  publish: ["publish", "append"],
+  publish: ["publish", "append", "update"],
   delete: ["delete"],
   share: ["share", "unshare", "visibility"],
   member: ["member"],

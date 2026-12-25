@@ -2,7 +2,7 @@
 
 [使用指南](../README.md) · [部署与运维](./operations.md) · [Agent Skill](../skills/artkeep/SKILL.md) · [CLI](#cli) · [MCP](#mcp) · [Python](#python)
 
-CLI 与本地 MCP 共用 `artkeep` 包，要求 **Node.js ≥ 22.12.0**（`comment`、`--baseline` 与 `get --json` 评论字段自 v0.2.1 起支持；MCP 的 `download_artifact`、`read_artifact` 分页与图片读取自 v0.3.0 起支持）。
+CLI 与本地 MCP 共用 `artkeep` 包，要求 **Node.js ≥ 22.12.0**（`comment`、`--baseline` 与 `get --json` 评论字段自 v0.2.1 起支持；MCP 的 `download_artifact`、`read_artifact` 分页与图片读取自 v0.3.0 起支持；`update` / `update_artifact` 编辑标题、描述、标签与项目自 v0.4.0 起支持）。
 
 ## 接入方式选型
 
@@ -38,6 +38,7 @@ npm install -g artkeep &&
 | --- | --- |
 | `artkeep publish PATH...` | 新建工件。单目录保留内部相对路径；支持 `--title`、`--description`、`--project`、`--tag`、`--main`、`--message`、`--private` / `--team`。 |
 | `artkeep publish ID PATH... --baseline N` | 追加完整快照。协作更新务必传入刚读到的 `--baseline`。 |
+| `artkeep update ID [元信息参数]` | 修改标题、描述、标签、项目或可见范围（不生成新版本）。支持 `--title`、`--description`、`--clear-description`、`--tag` / `--add-tag` / `--remove-tag` / `--clear-tags`、`--project` / `--clear-project`、`--private` / `--team`。 |
 | `artkeep list [筛选参数]` | 列表与检索。支持 `--q`、`--project`、`--tag`、`--kind`、`--visibility`、`--range`、`--sort`、`--limit`、`--offset`、`--all`（管理员）。 |
 | `artkeep get ID [-v N] [--path P] [--out DIR]` | 查看详情、输出文本（≤ 5 MiB）或下载文件 / 整版快照到目录。 |
 | `artkeep open ID [-v N] [--path P]` | 在浏览器打开指定版本或文件。 |
@@ -96,11 +97,12 @@ artkeep publish "$id" projects-api/ --baseline "$base" --message '补充末页�
 
 服务默认仅允许读取启动目录内文件；设置 `ARTKEEP_MCP_ROOT` 后相对路径按该目录解析（推荐始终传绝对路径）。配置完毕后让 Agent 调用 `list_artifacts`（`{"limit":3}`）完成只读验证。
 
-### 十个工具
+### 十一个工具
 
 | 工具 | 核心参数与用途 |
 | --- | --- |
 | `publish_artifact` | `path`（可选 `artifactId`、`baseline`、`title`、`mainPath`、`message`、`visibility`、`project`、`tags`）— 新建或带基线追加完整快照。 |
+| `update_artifact` | `id`（可选 `title`、`description`、`tags`、`addTags`、`removeTags`、`project`、`visibility`）— 修改标题、描述、标签、项目或可见范围，不生成新版本。 |
 | `list_artifacts` | （可选 `q`、`tag`、`project`、`visibility`、`includeAll`、`limit`、`offset`）— 检索工件。 |
 | `read_artifact` | `id`（可选 `version`、`path`、`offset`）— 读详情/评论，或读单个文件：文本单次 ≤ 256 KiB（用返回的 `nextOffset` 分段读完），`png/jpeg/webp/gif` 图片 ≤ 8 MiB 以图片内容块返回，SVG 按文本返回。 |
 | `download_artifact` | `id`、`out`（可选 `version`、`path`、`overwrite`）— 把单个文件或整个版本按相对路径下载到本地目录；`out` 必须在允许根目录内，默认不覆盖已有文件。 |
@@ -123,4 +125,4 @@ python3 skills/artkeep/scripts/artkeep_api.py whoami
 python3 skills/artkeep/scripts/artkeep_api.py list --limit 3
 ```
 
-支持子命令：`login`、`whoami`、`publish`、`list`、`get`、`comment`、`visibility`、`share`、`unshare`、`delete`（口令需显式传值，删除需传 `--yes`）。
+支持子命令：`login`、`whoami`、`publish`、`update`、`list`、`get`、`comment`、`visibility`、`share`、`unshare`、`delete`（口令需显式传值，删除需传 `--yes`）。

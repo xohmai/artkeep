@@ -689,4 +689,87 @@ describe("工件", () => {
     assert.equal((await member.patch(`/api/artifacts/${priv.id}`, { json: { visibility: "public" } })).status, 400);
     assert.equal((await publish(member, { meta: { title: "坏值", visibility: "public" }, files: { "a.md": "x" } })).status, 400);
   });
+
+  /* ---------- 编辑元信息 ---------- */
+
+  it("编辑工件元信息：标题、描述、标签、项目与可见范围，及空项目清理与审计记录", async () => {
+    const other = await addMember(server, admin, "wangwu");
+    const created = (
+      await publish(member, {
+        meta: { title: "初稿", description: "旧描述", tags: ["草稿", "周报"], projectName: "旧项目", visibility: "private" },
+        files: { "README.md": "hello\n" },
+      })
+    ).json();
+    const initialUpdatedAt = created.updatedAt;
+
+    // 仅改可见范围不刷新 updatedAt
+    server.clock.advance(HOUR);
+    const visOnly = await member.patch(`/api/artifacts/${created.id}`, { json: { visibility: "team" } });
+    assert.equal(visOnly.status, 200, visOnly.text);
+    assert.equal(visOnly.json().visibility, "team");
+    assert.equal(visOnly.json().updatedAt, initialUpdatedAt);
+
+    // 其他成员即使对 team 工件也不能编辑元信息
+    assert.equal((await other.patch(`/api/artifacts/${created.id}`, { json: { title: "篡改" } })).status, 403);
+    // 只有 read 权限的密钥不能编辑
+    const reader = await makeKeyClient(server, admin, "admin", ["read"]);
+    assert.equal((await reader.patch(`/api/artifacts/${created.id}`, { json: { title: "篡改" } })).status, 403);
+
+    // 非法输入均返回 400
+    assert.equal((await member.patch(`/api/artifacts/${created.id}`, { json: {} })).json().error.code, "empty_patch");
+    assert.equal((await member.patch(`/api/artifacts/${created.id}`, { json: { title: "   " } })).json().error.code, "bad_title");
+    assert.equal((await member.patch(`/api/artifacts/${created.id}`, { json: { title: "长".repeat(121) } })).json().error.code, "bad_title");
+    assert.equal((await member.patch(`/api/artifacts/${created.id}`, { json: { description: "长".repeat(501) } })).json().error.code, "bad_description");
+    assert.equal((await member.patch(`/api/artifacts/${created.id}`, { json: { tags: "not-array" } })).status, 400);
+    assert.equal((await member.patch(`/api/artifacts/${created.id}`, { json: { tags: ["1", "2", "3", "4", "5", "6", "7", "8", "9"] } })).json().error.code, "bad_tags");
+    assert.equal((await member.patch(`/api/artifacts/${created.id}`, { json: { projectName: "项".repeat(61) } })).json().error.code, "bad_project");
+
+    // 切换项目、去重去 # 标签、更新标题与描述
+    server.clock.advance(HOUR);
+    const updated = await member.patch(`/api/artifacts/${created.id}`, {
+      json: { title: " 正式稿 ", description: " 新描述 ", tags: ["#已定稿", "已定稿", "  ", "交付"], projectName: "新项目" },
+    });
+    assert.equal(updated.status, 200, updated.text);
+    const art = updated.json();
+    assert.equal(art.title, "正式稿");
+    assert.equal(art.description, "新描述");
+    assert.deepEqual(art.tags, ["已定稿", "交付"]);
+    assert.ok(art.updatedAt > initialUpdatedAt);
+    assert.equal(art.versions.length, 1);
+
+    // 旧项目已空，被自动清理
+    const metaAfterSwitch = (await member.get("/api/meta")).json();
+    assert.deepEqual(metaAfterSwitch.projects.map((p: { name: string }) => p.name), ["新项目"]);
+
+    // no-op 不新增审计记录
+    const auditBeforeNoop = (await admin.get("/api/admin/audit?category=publish")).json().total;
+    const noop = await member.patch(`/api/artifacts/${created.id}`, {
+      json: { title: "正式稿", description: "新描述", tags: ["已定稿", "交付"], projectName: "新项目", visibility: "team" },
+    });
+    assert.equal(noop.status, 200);
+    assert.equal((await admin.get("/api/admin/audit?category=publish")).json().total, auditBeforeNoop);
+
+    // 管理员可以移出项目（传 null）、清空描述和标签，并同时改回私密
+    const cleared = await admin.patch(`/api/artifacts/${created.id}`, {
+      json: { description: "", tags: [], projectName: null, visibility: "private" },
+    });
+    assert.equal(cleared.status, 200, cleared.text);
+    assert.equal(cleared.json().description, "");
+    assert.deepEqual(cleared.json().tags, []);
+    assert.equal(cleared.json().projectId, null);
+    assert.equal(cleared.json().visibility, "private");
+    assert.deepEqual((await admin.get("/api/meta?includeAll=1")).json().projects, []);
+
+    const publishAudit = (await admin.get("/api/admin/audit?category=publish")).json();
+    const updateEntries = publishAudit.items.filter((entry: { action: string }) => entry.action === "update");
+    assert.deepEqual(
+      updateEntries.map((entry: { title: string; detail: string }) => [entry.title, entry.detail]),
+      [
+        ["正式稿", "修改了描述、标签、项目（移出项目）"],
+        ["正式稿", "修改了标题（原「初稿」）、描述、标签、项目（新项目）"],
+      ],
+    );
+    const shareAudit = (await admin.get("/api/admin/audit?category=share")).json();
+    assert.equal(shareAudit.total, 2);
+  });
 });

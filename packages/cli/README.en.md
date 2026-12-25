@@ -4,7 +4,7 @@ Connect to your [Artkeep](https://xohmai.github.io/artkeep-landing/) site from t
 
 [Deploy a server](https://github.com/xohmai/artkeep/blob/main/README.en.md#quick-start) · [简体中文](./README.md) · [Releases](https://github.com/xohmai/artkeep/releases)
 
-Requires **Node.js ≥ 22.12.0** (`comment`, `publish --baseline` and `comments` in `get --json` require v0.2.1+; MCP `download_artifact`, paginated `read_artifact` and image reading require v0.3.0+).
+Requires **Node.js ≥ 22.12.0** (`comment`, `publish --baseline` and `comments` in `get --json` require v0.2.1+; MCP `download_artifact`, paginated `read_artifact` and image reading require v0.3.0+; `update` / `update_artifact` for editing title, description, tags and project require v0.4.0+).
 
 ## Sign in and check access
 
@@ -26,6 +26,7 @@ All data commands support `--json` (`artkeep mcp` does not). Run `artkeep <comma
 | Command | Purpose |
 | --- | --- |
 | `publish PATH...` / `publish ID PATH... --baseline N` | Create an artifact or append a full snapshot. Supports `--title`, `--main`, `--project`, `--tag`, `--message`, `--private` / `--team`. |
+| `update ID [metadata flags]` | Update title, description, tags, project or visibility without creating a new version. Supports `--title`, `--description`, `--clear-description`, `--tag` / `--add-tag` / `--remove-tag` / `--clear-tags`, `--project` / `--clear-project`, `--private` / `--team`. |
 | `list --q projects` | Search and filter by `--project`, `--kind`, `--tag`, `--visibility`, `--range`, `--sort`, `--limit`, `--all`. |
 | `get ID [-v N] [--path P] [--out DIR]` | Inspect JSON metadata, print text (≤ 5 MiB) or download files / full snapshot. |
 | `open ID [-v N] [--path P]` | Open a version or file in the browser. |
@@ -87,7 +88,7 @@ Restart the client and ask it to call `list_artifacts` with `{"limit":3}`. Witho
 
 - **Browse & read**: `list_artifacts`, `read_artifact` (text in 256 KiB pages via `nextOffset`; common images up to 8 MiB returned as image content), `download_artifact` (save a file or full snapshot to a local directory inside the allowed root), `open_artifact`.
 - **Collaborate**: `comment_list`, `comment_create`.
-- **Publish**: `publish_artifact` (`path`, plus `artifactId` and `baseline` to append a full snapshot).
+- **Publish & edit**: `publish_artifact` (`path`, plus `artifactId` and `baseline` to append a full snapshot), `update_artifact` (update title, description, tags, project or visibility without creating a new version).
 - **Access & cleanup**: `set_artifact_visibility`, `share_artifact` (`stop: true` to revoke), `delete_artifact` (`confirm: true`).
 
 [Apache-2.0](https://github.com/xohmai/artkeep/blob/main/LICENSE)

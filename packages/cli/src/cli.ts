@@ -6,6 +6,7 @@ import { addConnectionOptions } from "./program.ts";
 import { CliError, errorMessage } from "./errors.ts";
 import { addAuthCommands } from "./commands/auth.ts";
 import { addPublishCommand } from "./commands/publish.ts";
+import { addUpdateCommand } from "./commands/update.ts";
 import { addListCommand } from "./commands/list.ts";
 import { addGetCommand } from "./commands/get.ts";
 import { addOpenCommand } from "./commands/open.ts";
@@ -30,6 +31,7 @@ export function buildProgram(): Command {
   addConnectionOptions(program);
   addAuthCommands(program);
   addPublishCommand(program);
+  addUpdateCommand(program);
   addListCommand(program);
   addGetCommand(program);
   addOpenCommand(program);

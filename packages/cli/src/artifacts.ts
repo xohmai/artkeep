@@ -102,3 +102,24 @@ export async function listArtifacts(client: ArtkeepClient, query: ListQuery, tag
   const start = query.offset ?? 0;
   return { ...page, items: matched.slice(start, start + (query.limit ?? 30)), total: matched.length };
 }
+
+const normalizeTag = (raw: string): string => raw.trim().replace(/^#/, "").slice(0, 20);
+
+/** 在现有标签上增删标签：先按小写移除 removeTags，再依次追加 addTags（自动去重、去 #） */
+export function mergeTags(current: string[], addTags: string[] = [], removeTags: string[] = []): string[] {
+  const removals = new Set(removeTags.map((tag) => normalizeTag(tag).toLowerCase()).filter(Boolean));
+  const next: string[] = [];
+  for (const existing of current) {
+    const clean = normalizeTag(existing);
+    if (!clean) continue;
+    if (removals.has(clean.toLowerCase())) continue;
+    if (!next.some((item) => item.toLowerCase() === clean.toLowerCase())) next.push(clean);
+  }
+  for (const incoming of addTags) {
+    const clean = normalizeTag(incoming);
+    if (!clean) continue;
+    if (!next.some((item) => item.toLowerCase() === clean.toLowerCase())) next.push(clean);
+  }
+  if (next.length > 8) throw new CliError("标签最多 8 个", "bad_tags");
+  return next;
+}

@@ -72,6 +72,42 @@ export interface PublishMeta {
   baseline: number | null;
 }
 
+function parseTitle(raw: unknown): string {
+  const title = typeof raw === "string" ? raw.trim() : "";
+  if (!title || title.length > 120) throw new ApiError(400, "标题需要 1 到 120 个字", "bad_title");
+  return title;
+}
+
+function parseDescription(raw: unknown): string {
+  const description = (optionalString(raw, "描述") ?? "").trim();
+  if (description.length > 500) throw new ApiError(400, "描述最多 500 个字", "bad_description");
+  return description;
+}
+
+function parseTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) throw bad("标签要是一个数组");
+  if (raw.length > 8) throw new ApiError(400, "标签最多 8 个", "bad_tags");
+  const tags: string[] = [];
+  for (const item of raw) {
+    const tag = asString(item, "标签").trim().replace(/^#/, "").slice(0, 20);
+    if (tag && !tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) tags.push(tag);
+  }
+  return tags;
+}
+
+function parseProjectName(raw: unknown): string {
+  const projectName = (optionalString(raw, "项目名") ?? "").trim();
+  if (projectName.length > 60) throw new ApiError(400, "项目名最多 60 个字", "bad_project");
+  return projectName;
+}
+
+function parseVisibility(raw: unknown): Visibility {
+  if (typeof raw !== "string" || !(VISIBILITIES as readonly string[]).includes(raw)) {
+    throw new ApiError(400, "可见范围只能是 private 或 team", "bad_visibility");
+  }
+  return raw as Visibility;
+}
+
 /** 检查发布信息。字段和限制跟网页发布页保持一致。
     新建工件时标题、描述、标签、项目都要有（或留空）；追加版本只看发布说明、主文件和基线 */
 export function parsePublishMeta(value: unknown, actor: Actor, mode: "create" | "append"): PublishMeta {
@@ -86,26 +122,13 @@ export function parsePublishMeta(value: unknown, actor: Actor, mode: "create" | 
   const common = { mainPath: requestedMain ? cleanRelativePath(requestedMain) : null, message, source, baseline: baseline ?? null };
   if (mode === "append") return { title: "", description: "", tags: [], projectName: "", visibility: null, ...common };
 
-  const title = typeof body.title === "string" ? body.title.trim() : "";
-  if (!title || title.length > 120) throw new ApiError(400, "标题需要 1 到 120 个字", "bad_title");
-  const description = (optionalString(body.description, "描述") ?? "").trim();
-  if (description.length > 500) throw new ApiError(400, "描述最多 500 个字", "bad_description");
-  const rawTags = body.tags ?? [];
-  if (!Array.isArray(rawTags)) throw bad("标签要是一个数组");
-  if (rawTags.length > 8) throw new ApiError(400, "标签最多 8 个", "bad_tags");
-  const tags: string[] = [];
-  for (const item of rawTags) {
-    const tag = asString(item, "标签").trim().replace(/^#/, "").slice(0, 20);
-    if (tag && !tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) tags.push(tag);
-  }
-  const projectName = (optionalString(body.projectName, "项目名") ?? "").trim();
-  if (projectName.length > 60) throw new ApiError(400, "项目名最多 60 个字", "bad_project");
+  const title = parseTitle(body.title);
+  const description = parseDescription(body.description);
+  const tags = parseTags(body.tags ?? []);
+  const projectName = parseProjectName(body.projectName);
   let visibility: Visibility | null = null;
   if (body.visibility !== undefined && body.visibility !== null && body.visibility !== "") {
-    if (typeof body.visibility !== "string" || !(VISIBILITIES as readonly string[]).includes(body.visibility)) {
-      throw new ApiError(400, "可见范围只能是 private 或 team", "bad_visibility");
-    }
-    visibility = body.visibility as Visibility;
+    visibility = parseVisibility(body.visibility);
   }
   return { title, description, tags, projectName, visibility, ...common };
 }
@@ -157,6 +180,13 @@ function resolveProject(db: Executor, at: number, name: string): string | null {
   const id = `p-${randomId(6)}`;
   db.insert(projects).values({ id, name, createdAt: at }).run();
   return id;
+}
+
+/** 没有工件的项目不再保留 */
+function pruneEmptyProject(db: Executor, projectId: string | null): void {
+  if (projectId === null) return;
+  const left = db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.projectId, projectId)).limit(1).all();
+  if (left.length === 0) db.delete(projects).where(eq(projects.id, projectId)).run();
 }
 
 function uniqueArtifactId(db: Executor): string {
@@ -376,32 +406,100 @@ export function appendVersion(ctx: AppContext, actor: Actor, artifactId: string,
   }
 }
 
-/** 调整工件的可见范围。只有创建者和管理员能调整 */
-export function updateArtifactVisibility(ctx: AppContext, actor: Actor, artifactId: string, input: unknown): Artifact {
+/** 更新工件的标题、描述、标签、项目或可见范围。只有创建者和管理员能编辑 */
+export function updateArtifact(ctx: AppContext, actor: Actor, artifactId: string, input: unknown): Artifact {
   const user = requireScope(actor, "publish");
-  const body = asObject(input, "可见范围");
-  const raw = body.visibility;
-  if (typeof raw !== "string" || !(VISIBILITIES as readonly string[]).includes(raw)) {
-    throw new ApiError(400, "可见范围只能是 private 或 team", "bad_visibility");
+  const body = asObject(input, "工件信息");
+  const hasTitle = body.title !== undefined;
+  const hasDescription = body.description !== undefined;
+  const hasTags = body.tags !== undefined;
+  const hasProject = body.projectName !== undefined;
+  const hasVisibility = body.visibility !== undefined;
+  if (!hasTitle && !hasDescription && !hasTags && !hasProject && !hasVisibility) {
+    throw new ApiError(400, "至少需要提供一项要修改的内容", "empty_patch");
   }
-  const visibility = raw as Visibility;
+  const nextTitle = hasTitle ? parseTitle(body.title) : undefined;
+  const nextDescription = hasDescription ? parseDescription(body.description) : undefined;
+  const nextTags = hasTags ? parseTags(body.tags) : undefined;
+  const nextProjectName = hasProject ? parseProjectName(body.projectName) : undefined;
+  const nextVisibility = hasVisibility ? parseVisibility(body.visibility) : undefined;
+
   return ctx.db.transaction((tx) => {
     const at = now(ctx);
     const row = requireArtifact(tx, artifactId);
-    if (!canManageArtifact(actor, row)) throw new ApiError(403, "只有创建者和管理员能调整可见范围", "forbidden");
-    if (row.visibility !== visibility) {
-      tx.update(artifacts).set({ visibility }).where(eq(artifacts.id, row.id)).run();
+    if (!canManageArtifact(actor, row)) throw new ApiError(403, "只有创建者和管理员能编辑工件信息", "forbidden");
+
+    const titleChanged = nextTitle !== undefined && nextTitle !== row.title;
+    const descChanged = nextDescription !== undefined && nextDescription !== row.description;
+    const tagsChanged =
+      nextTags !== undefined && (nextTags.length !== row.tags.length || nextTags.some((tag, index) => tag !== row.tags[index]));
+    let projectChanged = false;
+    let nextProjectId = row.projectId;
+    if (nextProjectName !== undefined) {
+      const currentProjectName =
+        row.projectId === null
+          ? ""
+          : (tx.select({ name: projects.name }).from(projects).where(eq(projects.id, row.projectId)).get()?.name ?? "");
+      if (nextProjectName !== currentProjectName) {
+        nextProjectId = resolveProject(tx, at, nextProjectName);
+        projectChanged = true;
+      }
+    }
+    const visibilityChanged = nextVisibility !== undefined && nextVisibility !== row.visibility;
+    const metaChanged = titleChanged || descChanged || tagsChanged || projectChanged;
+
+    if (!metaChanged && !visibilityChanged) return loadArtifact(tx, row);
+
+    const patch: Partial<typeof artifacts.$inferInsert> = {};
+    if (titleChanged) patch.title = nextTitle;
+    if (descChanged) patch.description = nextDescription;
+    if (tagsChanged) patch.tags = nextTags;
+    if (projectChanged) patch.projectId = nextProjectId;
+    if (visibilityChanged) patch.visibility = nextVisibility;
+    if (metaChanged) patch.updatedAt = at;
+
+    tx.update(artifacts).set(patch).where(eq(artifacts.id, row.id)).run();
+    if (projectChanged) pruneEmptyProject(tx, row.projectId);
+
+    const updated: ArtifactRow = {
+      ...row,
+      title: titleChanged ? nextTitle! : row.title,
+      description: descChanged ? nextDescription! : row.description,
+      tags: tagsChanged ? nextTags! : row.tags,
+      projectId: projectChanged ? nextProjectId : row.projectId,
+      visibility: visibilityChanged ? nextVisibility! : row.visibility,
+      updatedAt: metaChanged ? at : row.updatedAt,
+    };
+
+    if (metaChanged) {
+      const changes: string[] = [];
+      if (titleChanged) changes.push(`标题（原「${row.title}」）`);
+      if (descChanged) changes.push("描述");
+      if (tagsChanged) changes.push("标签");
+      if (projectChanged) changes.push(`项目（${nextProjectName || "移出项目"}）`);
+      recordAudit(tx, at, {
+        userId: user.id,
+        action: "update",
+        artifactId: row.id,
+        title: updated.title,
+        detail: `修改了${changes.join("、")}`,
+      });
+    }
+    if (visibilityChanged) {
       recordAudit(tx, at, {
         userId: user.id,
         action: "visibility",
         artifactId: row.id,
-        title: row.title,
-        detail: visibility === "team" ? "在团队中开放了工件" : "改为仅自己可见",
+        title: updated.title,
+        detail: nextVisibility === "team" ? "在团队中开放了工件" : "改为仅自己可见",
       });
     }
-    return loadArtifact(tx, { ...row, visibility });
+
+    return loadArtifact(tx, updated);
   });
 }
+
+export const updateArtifactVisibility = updateArtifact;
 
 /** 删除工件。只有创建者和管理员能删；它的分享链接和评论一并清掉 */
 export function deleteArtifact(ctx: AppContext, actor: Actor, artifactId: string): void {
@@ -412,11 +510,7 @@ export function deleteArtifact(ctx: AppContext, actor: Actor, artifactId: string
     if (!canDeleteArtifact(actor, row)) throw new ApiError(403, "只能删除自己创建的工件", "forbidden");
     // 版本、文件、评论、分享都由外键级联删除
     tx.delete(artifacts).where(eq(artifacts.id, row.id)).run();
-    // 没有工件的项目不再保留
-    if (row.projectId !== null) {
-      const left = tx.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.projectId, row.projectId)).limit(1).all();
-      if (left.length === 0) tx.delete(projects).where(eq(projects.id, row.projectId)).run();
-    }
+    pruneEmptyProject(tx, row.projectId);
     recordAudit(tx, at, {
       userId: user.id,
       action: "delete",

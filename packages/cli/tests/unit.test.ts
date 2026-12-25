@@ -9,7 +9,7 @@ import type { ArtifactDetail, ArtifactFile, ArtifactVersion } from "@artkeep/con
 import { defaultConfigPath, normalizeServerUrl, readConfig, resolveAuth, writeConfig } from "../src/config.ts";
 import { CliError } from "../src/errors.ts";
 import { collectLocalPaths, defaultTitleFor, detectProjectName, safeResolveInside } from "../src/files.ts";
-import { artifactUrl, locateFile, looksLikeArtifactId, pickVersion, shareUrl } from "../src/artifacts.ts";
+import { artifactUrl, locateFile, looksLikeArtifactId, mergeTags, pickVersion, shareUrl } from "../src/artifacts.ts";
 import { clip, displayWidth, renderFields, renderTable } from "../src/output.ts";
 
 const failsWith = (code: string) => (error: unknown) => error instanceof CliError && error.code === code;
@@ -296,5 +296,13 @@ describe("找工件、找版本、找文件", () => {
     assert.equal(artifactUrl("http://host", "abc123"), "http://host/a/abc123");
     assert.equal(artifactUrl("http://host", "abc123", { version: 2, path: "docs/guide.md" }), "http://host/a/abc123?v=2&f=docs%2Fguide.md");
     assert.equal(shareUrl("http://host", "tok123"), "http://host/s/tok123");
+  });
+
+  it("mergeTags 支持增删、去重、忽略大小写、去除 # 且限制最多 8 个", () => {
+    assert.deepEqual(mergeTags(["周报", "Draft"], ["#final", "FINAL", "  "], ["DRAFT"]), ["周报", "final"]);
+    assert.deepEqual(mergeTags(["周报", "Draft"], ["draft"], ["DRAFT"]), ["周报", "draft"]);
+    assert.deepEqual(mergeTags(["a", "b"], ["B", "c", "#d"]), ["a", "b", "c", "d"]);
+    assert.deepEqual(mergeTags(["a", "b"], [], ["a", "B"]), []);
+    assert.throws(() => mergeTags(["1", "2", "3", "4", "5", "6"], ["7", "8", "9"]), failsWith("bad_tags"));
   });
 });

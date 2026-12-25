@@ -1,10 +1,10 @@
 /* 权限：谁能做什么。角色只有管理员和成员两种，规则直接写成函数，不引策略引擎。
 
    成员      新建工件，查看/评论/追加版本/分享自己的工件和团队开放的工件；
-             只能删除或调整自己创建的工件的可见范围，只能删除自己的评论
+             只能删除或编辑自己创建的工件（标题、描述、标签、项目、可见范围），只能删除自己的评论
    管理员    成员的全部权限，另外能查看、管理、删除任何工件和评论，以及管理成员、密钥和设置
    API 密钥  以所有者的身份操作，另外受权限范围限制：
-               publish 发布、追加版本、调整可见范围、分享、删除（同样受所有者与可见范围限制）
+               publish 发布、追加版本、编辑信息（标题/描述/标签/项目/可见范围）、分享、删除（同样受所有者与可见范围限制）
                read    列出、读取、取文件内容、读评论
                comment 以 agent 的身份写评论 */
 
@@ -54,7 +54,7 @@ export function assertCanViewArtifact(actor: Actor, artifact: Pick<ArtifactRow, 
   }
 }
 
-/** 只有创建者和管理员能管理工件（删除、调整可见范围） */
+/** 只有创建者和管理员能管理工件（删除、编辑信息、调整可见范围） */
 export function canManageArtifact(actor: Actor, artifact: Pick<ArtifactRow, "createdById">): boolean {
   return actor.user.role === "admin" || artifact.createdById === actor.user.id;
 }

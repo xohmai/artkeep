@@ -10,6 +10,7 @@ import type {
   ProgressEvent,
   Role,
   SiteSettings,
+  UpdateArtifactInput,
   UserStatus,
   Visibility,
 } from "@/lib/types";
@@ -145,10 +146,18 @@ export function useAppendVersion() {
   });
 }
 
+export function useUpdateArtifact(artifactId: string) {
+  const invalidate = useInvalidateArtifact();
+  return useMutation({
+    mutationFn: (patch: UpdateArtifactInput) => api.updateArtifact(artifactId, patch),
+    onSuccess: () => invalidate(artifactId),
+  });
+}
+
 export function useUpdateVisibility(artifactId: string) {
   const invalidate = useInvalidateArtifact();
   return useMutation({
-    mutationFn: (visibility: Visibility) => api.updateArtifactVisibility(artifactId, visibility),
+    mutationFn: (visibility: Visibility) => api.updateArtifact(artifactId, { visibility }),
     onSuccess: () => invalidate(artifactId),
   });
 }

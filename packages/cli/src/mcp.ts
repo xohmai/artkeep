@@ -10,10 +10,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { formatBytes } from "@artkeep/contract";
-import type { ArtifactDetail, ArtifactSummary, ArtifactVersion, Comment } from "@artkeep/contract/types";
+import { ApiError, formatBytes } from "@artkeep/contract";
+import type { ArtifactDetail, ArtifactSummary, ArtifactVersion, Comment, UpdateArtifactInput } from "@artkeep/contract/types";
 import { ArtkeepClient } from "./api.ts";
-import { artifactUrl, contentOf, isPrintable, listArtifacts, locateFile, pickVersion, resolveProjectId, shareUrl } from "./artifacts.ts";
+import { artifactUrl, contentOf, isPrintable, listArtifacts, locateFile, mergeTags, pickVersion, resolveProjectId, shareUrl } from "./artifacts.ts";
 import { openInBrowser } from "./browser.ts";
 import { CliError, errorMessage } from "./errors.ts";
 import { safeResolveInside } from "./files.ts";
@@ -167,7 +167,7 @@ function guardWritable(target: string, guard: (absolutePath: string) => void): v
   }
 }
 
-/* ---------- 十个工具 ---------- */
+/* ---------- 十一个工具 ---------- */
 
 /** 返回给模型的文件清单最多列这么多 */
 const LISTING_LIMIT = 50;
@@ -524,6 +524,83 @@ function registerTools(server: McpServer, client: ArtkeepClient, options: McpOpt
   );
 
   server.registerTool(
+    "update_artifact",
+    {
+      title: "更新工件信息",
+      description:
+        "修改工件的标题、描述、标签、所属项目或可见范围，不生成新版本，也不影响固定链接和已有分享。" +
+        "tags 为全量替换（传 [] 可清空）；只想增删单个标签时用 addTags / removeTags（不能与 tags 同时传）。" +
+        "description 或 project 传空字符串分别表示清空描述或移出项目。只有创建者和管理员能修改。",
+      inputSchema: {
+        id,
+        title: z.string().min(1).max(120).optional().describe("新的标题（1 到 120 个字）"),
+        description: z.string().max(500).optional().describe("新的描述（最多 500 个字；传空字符串清空）"),
+        tags: z.array(z.string()).max(8).optional().describe("替换全部标签，最多 8 个（传 [] 清空）；不要与 addTags/removeTags 同用"),
+        addTags: z.array(z.string()).optional().describe("要追加的标签"),
+        removeTags: z.array(z.string()).optional().describe("要移除的标签（不区分大小写）"),
+        project: z.string().max(60).optional().describe("归入指定项目（还没有的话会新建；传空字符串移出项目）"),
+        visibility: z.enum(["private", "team"]).optional().describe("目标可见范围：private（仅自己可见）或 team（团队可见）"),
+      },
+      annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (input) =>
+      attempt(async () => {
+        if (input.tags !== undefined && (input.addTags !== undefined || input.removeTags !== undefined)) {
+          return fail("tags 不能和 addTags 或 removeTags 同时使用");
+        }
+        const patch: UpdateArtifactInput = {};
+        if (input.title !== undefined) patch.title = input.title;
+        if (input.description !== undefined) patch.description = input.description;
+        if (input.tags !== undefined) patch.tags = input.tags;
+        if (input.project !== undefined) patch.projectName = input.project;
+        if (input.visibility !== undefined) patch.visibility = input.visibility;
+
+        const needsMerge = input.addTags !== undefined || input.removeTags !== undefined;
+        if (!needsMerge && Object.keys(patch).length === 0) {
+          return fail("请至少提供一项要修改的内容（title、description、tags、addTags、removeTags、project 或 visibility）");
+        }
+
+        let loaded: ArtifactDetail | null = null;
+        if (needsMerge) {
+          loaded = await client.get(input.id);
+          patch.tags = mergeTags(loaded.artifact.tags, input.addTags ?? [], input.removeTags ?? []);
+        }
+
+        const artifact = await client.updateArtifact(input.id, patch);
+
+        let projectName: string | null = null;
+        if (patch.projectName !== undefined) {
+          projectName = (patch.projectName ?? "").trim() || null;
+        } else if (artifact.projectId === null) {
+          projectName = null;
+        } else if (loaded && loaded.artifact.projectId === artifact.projectId) {
+          projectName = loaded.projectName;
+        } else {
+          try {
+            projectName = (await client.get(artifact.id)).projectName;
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 403 && error.code === "missing_scope") {
+              projectName = null;
+            } else {
+              throw error;
+            }
+          }
+        }
+
+        return show({
+          id: artifact.id,
+          title: artifact.title,
+          description: artifact.description,
+          tags: artifact.tags,
+          project: projectName,
+          visibility: artifact.visibility,
+          updatedAt: when(artifact.updatedAt),
+          url: artifactUrl(options.server, artifact.id),
+        });
+      }),
+  );
+
+  server.registerTool(
     "set_artifact_visibility",
     {
       title: "调整工件可见范围",
@@ -631,6 +708,7 @@ function buildInstructions(root: string | null): string {
   return (
     "Artkeep 是你和团队共用的工件库。文件、文档和数据用 publish_artifact 发布上去之后，可以在浏览器里在线预览、评论和分享；" +
     "新建工件默认按站点设置（通常为 private 仅自己和管理员可见），要让同事直接查阅时可传入 visibility: \"team\" 或用 set_artifact_visibility 对团队开放。" +
+    "只需要修改标题、描述、标签或所属项目时用 update_artifact，不用重发版本。" +
     "别的 agent 能用 list_artifacts 找到自己或团队开放的工件、用 read_artifact 读取文本（大文件用 offset 分段）和常见图片，用 download_artifact 把二进制或大文件保存到本地再接着做。" +
     "完成了一件值得留存或要交给别人看的东西时发布它，并把返回的链接告诉用户；发布新版本之前先用 read_artifact 看看有没有新的评论。" +
     pathHint

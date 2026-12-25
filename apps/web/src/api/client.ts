@@ -21,6 +21,7 @@ import type {
   ShareLink,
   SiteSettings,
   StorageUsage,
+  UpdateArtifactInput,
   User,
   UserStatus,
   Visibility,
@@ -57,6 +58,7 @@ export interface ApiClient {
     onProgress?: (event: ProgressEvent) => void,
     signal?: AbortSignal,
   ): Promise<Artifact>;
+  updateArtifact(artifactId: string, patch: UpdateArtifactInput): Promise<Artifact>;
   updateArtifactVisibility(artifactId: string, visibility: Visibility): Promise<Artifact>;
   deleteArtifact(artifactId: string): Promise<void>;
   addComment(artifactId: string, input: { versionNumber: number; body: string }): Promise<Comment>;

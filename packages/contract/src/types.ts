@@ -87,6 +87,15 @@ export interface Artifact {
   versions: ArtifactVersion[];
 }
 
+export interface UpdateArtifactInput {
+  title?: string;
+  description?: string;
+  tags?: string[];
+  /** 项目名；传空字符串或 null 表示移出项目 */
+  projectName?: string | null;
+  visibility?: Visibility;
+}
+
 export interface Comment {
   id: string;
   artifactId: string;
@@ -256,6 +265,7 @@ export interface StorageUsage {
 export type AuditAction =
   | "publish"
   | "append"
+  | "update"
   | "delete"
   | "share"
   | "unshare"
@@ -265,8 +275,8 @@ export type AuditAction =
   | "key"
   | "settings";
 
-/** 记录页上的筛选项：追加版本归到发布，撤回和可见范围变更归到分享 */
-export type AuditCategory = Exclude<AuditAction, "append" | "unshare" | "visibility">;
+/** 记录页上的筛选项：追加版本和编辑信息归到发布，撤回和可见范围变更归到分享 */
+export type AuditCategory = Exclude<AuditAction, "append" | "update" | "unshare" | "visibility">;
 
 export interface AuditEntry {
   id: string;

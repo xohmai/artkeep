@@ -8,6 +8,7 @@ import {
   Link2,
   Link2Off,
   LogIn,
+  Pencil,
   ScrollText,
   Search,
   SlidersHorizontal,
@@ -33,6 +34,7 @@ type Tone = "copper" | "danger" | "info" | "muted";
 const ACTION_META: Record<AuditAction, { verb: string; icon: LucideIcon; tone: Tone }> = {
   publish: { verb: "发布", icon: Upload, tone: "copper" },
   append: { verb: "追加版本", icon: Layers, tone: "copper" },
+  update: { verb: "编辑", icon: Pencil, tone: "copper" },
   delete: { verb: "删除", icon: Trash2, tone: "danger" },
   share: { verb: "分享", icon: Link2, tone: "info" },
   unshare: { verb: "撤回分享", icon: Link2Off, tone: "info" },
@@ -51,7 +53,7 @@ const TONE: Record<Tone, string> = {
 };
 
 /** 这些操作的对象是工件，标题可以点进去 */
-const TARGETS_ARTIFACT = new Set<AuditAction>(["publish", "append", "delete", "share", "unshare", "visibility"]);
+const TARGETS_ARTIFACT = new Set<AuditAction>(["publish", "append", "update", "delete", "share", "unshare", "visibility"]);
 
 const DAY = 86_400_000;
 

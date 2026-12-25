@@ -12,6 +12,7 @@ import {
   Link2,
   LoaderCircle,
   MessageSquare,
+  Pencil,
   Terminal,
   Trash2,
 } from "lucide-react";
@@ -44,6 +45,7 @@ interface ArtifactHeaderProps {
   onToggleComments: () => void;
   onShare: () => void;
   onCompare: () => void;
+  onEdit: () => void;
   onAppend: () => void;
   onDelete: () => void;
   onBackToLatest: () => void;
@@ -66,6 +68,7 @@ export function ArtifactHeader({
   onToggleComments,
   onShare,
   onCompare,
+  onEdit,
   onAppend,
   onDelete,
   onBackToLatest,
@@ -238,6 +241,10 @@ export function ArtifactHeader({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem onSelect={onEdit} disabled={!canManage} title={canManage ? undefined : "只有发布人和管理员能编辑"}>
+                <Pencil />
+                编辑信息
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onAppend}>
                 <FilePlus2 />
                 追加版本
@@ -269,6 +276,10 @@ export function ArtifactHeader({
           </DropdownMenu>
         </div>
       </div>
+
+      {artifact.description && (
+        <p className="mt-2 break-words pl-[62px] text-[13px] leading-5 text-fg-3 max-sm:pl-0">{artifact.description}</p>
+      )}
 
       {artifact.tags.length > 0 && (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-[62px] max-sm:pl-0">

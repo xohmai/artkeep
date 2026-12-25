@@ -14,6 +14,7 @@ import type {
   LibraryMeta,
   ListResult,
   ShareLink,
+  UpdateArtifactInput,
   User,
   Visibility,
 } from "@artkeep/contract/types";
@@ -266,8 +267,12 @@ export class ArtkeepClient {
     return this.getJson(`/artifacts/${segment(id.trim().toLowerCase())}`);
   }
 
+  updateArtifact(id: string, patch: UpdateArtifactInput): Promise<Artifact> {
+    return this.patchJson(`/artifacts/${segment(id.trim().toLowerCase())}`, patch);
+  }
+
   setVisibility(id: string, visibility: Visibility): Promise<Artifact> {
-    return this.patchJson(`/artifacts/${segment(id.trim().toLowerCase())}`, { visibility });
+    return this.updateArtifact(id, { visibility });
   }
 
   async deleteArtifact(id: string): Promise<void> {

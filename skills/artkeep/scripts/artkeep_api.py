@@ -674,6 +674,93 @@ def cmd_comment(client: Client, args: argparse.Namespace) -> dict:
     }
 
 
+def merge_tags(current: list[str], add_tags: list[str], remove_tags: list[str]) -> list[str]:
+    def norm(tag: str) -> str:
+        return tag.strip().lstrip("#")[:20]
+
+    removals = {norm(t).lower() for t in remove_tags if norm(t)}
+    merged: list[str] = []
+    for existing in current:
+        clean = norm(existing)
+        if clean and clean.lower() not in removals and not any(x.lower() == clean.lower() for x in merged):
+            merged.append(clean)
+    for incoming in add_tags:
+        clean = norm(incoming)
+        if clean and not any(x.lower() == clean.lower() for x in merged):
+            merged.append(clean)
+    if len(merged) > 8:
+        raise ArtkeepError("标签最多 8 个")
+    return merged
+
+
+def cmd_update(client: Client, args: argparse.Namespace) -> dict:
+    if args.team and args.private:
+        raise ArtkeepError("--team 和 --private 不能同时使用")
+    if args.description is not None and args.clear_description:
+        raise ArtkeepError("--description 和 --clear-description 不能同时使用")
+    if args.project is not None and args.clear_project:
+        raise ArtkeepError("--project 和 --clear-project 不能同时使用")
+    if args.tag is not None and (args.add_tag is not None or args.remove_tag is not None or args.clear_tags):
+        raise ArtkeepError("--tag 不能和 --add-tag、--remove-tag 或 --clear-tags 同时使用")
+    if args.clear_tags and (args.add_tag is not None or args.remove_tag is not None):
+        raise ArtkeepError("--clear-tags 不能和 --add-tag 或 --remove-tag 同时使用")
+
+    patch: dict = {}
+    if args.title is not None:
+        patch["title"] = args.title
+    if args.clear_description:
+        patch["description"] = ""
+    elif args.description is not None:
+        patch["description"] = args.description
+    if args.clear_project:
+        patch["projectName"] = ""
+    elif args.project is not None:
+        patch["projectName"] = args.project
+    if args.team:
+        patch["visibility"] = "team"
+    elif args.private:
+        patch["visibility"] = "private"
+
+    needs_merge = args.add_tag is not None or args.remove_tag is not None
+    if args.clear_tags:
+        patch["tags"] = []
+    elif args.tag is not None:
+        patch["tags"] = args.tag
+
+    if not needs_merge and not patch:
+        raise ArtkeepError("请至少指定一项要修改的内容")
+
+    aid = args.id.strip().lower()
+    loaded = None
+    if needs_merge:
+        loaded = client.request_json("GET", f"/artifacts/{urllib.parse.quote(aid, safe='')}")
+        patch["tags"] = merge_tags(loaded["artifact"].get("tags", []), args.add_tag or [], args.remove_tag or [])
+
+    artifact = client.request_json("PATCH", f"/artifacts/{urllib.parse.quote(aid, safe='')}", patch)
+    if "projectName" in patch:
+        project_name = patch["projectName"].strip() or None
+    elif artifact.get("projectId") is None:
+        project_name = None
+    elif loaded and loaded["artifact"].get("projectId") == artifact.get("projectId"):
+        project_name = loaded.get("projectName")
+    else:
+        try:
+            project_name = client.request_json("GET", f"/artifacts/{urllib.parse.quote(artifact['id'], safe='')}").get("projectName")
+        except ArtkeepError:
+            project_name = None
+
+    return {
+        "id": artifact["id"],
+        "title": artifact["title"],
+        "description": artifact["description"],
+        "tags": artifact["tags"],
+        "project": project_name,
+        "visibility": artifact["visibility"],
+        "updatedAt": iso_time(artifact["updatedAt"]),
+        "url": artifact_url(client.server, artifact["id"]),
+    }
+
+
 def cmd_visibility(client: Client, args: argparse.Namespace) -> dict:
     aid = args.id.strip().lower()
     artifact = client.request_json("PATCH", f"/artifacts/{urllib.parse.quote(aid, safe='')}", {"visibility": args.visibility})
@@ -787,6 +874,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_comment.add_argument("body", nargs="?", help="评论内容；省略时列出评论")
     p_comment.add_argument("-v", type=positive_int, dest="v", help="版本号")
 
+    p_upd = sub.add_parser("update", parents=[common], help="修改工件标题、描述、标签、项目或可见范围")
+    p_upd.add_argument("id", help="工件 ID")
+    p_upd.add_argument("--title", help="新的标题（1-120 字）")
+    p_upd.add_argument("--description", help="新的描述（最多 500 字；传空字符串清空）")
+    p_upd.add_argument("--clear-description", action="store_true", help="清空描述")
+    p_upd.add_argument("--tag", action="append", default=None, help="替换全部标签（可重复）")
+    p_upd.add_argument("--add-tag", action="append", default=None, help="追加标签（可重复）")
+    p_upd.add_argument("--remove-tag", action="append", default=None, help="移除标签（可重复）")
+    p_upd.add_argument("--clear-tags", action="store_true", help="清空全部标签")
+    p_upd.add_argument("--project", help="归入项目（传空字符串移出项目）")
+    p_upd.add_argument("--clear-project", action="store_true", help="移出当前项目")
+    p_upd.add_argument("--team", action="store_true", help="在团队中开放")
+    p_upd.add_argument("--private", action="store_true", help="仅自己和管理员可见")
+
     p_vis = sub.add_parser("visibility", parents=[common], help="修改工件可见范围")
     p_vis.add_argument("id", help="工件 ID")
     p_vis.add_argument("visibility", choices=["private", "team"], help="目标可见范围")
@@ -822,6 +923,7 @@ def main(argv: list[str] | None = None) -> int:
             handlers = {
                 "whoami": cmd_whoami,
                 "publish": cmd_publish,
+                "update": cmd_update,
                 "list": cmd_list,
                 "get": cmd_get,
                 "comment": cmd_comment,

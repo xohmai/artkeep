@@ -78,7 +78,7 @@ describe("本地 MCP 服务", () => {
     await site.close();
   });
 
-  it("提供十个工具，名称和规格里的一致，只读的和会删东西的都标了出来", async () => {
+  it("提供十一个工具，名称和规格里的一致，只读的和会删东西的都标了出来", async () => {
     const { tools } = await agent.client.listTools();
     assert.deepEqual(
       tools.map((tool) => tool.name).sort(),
@@ -93,6 +93,7 @@ describe("本地 MCP 服务", () => {
         "read_artifact",
         "set_artifact_visibility",
         "share_artifact",
+        "update_artifact",
       ],
     );
     const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
@@ -489,7 +490,7 @@ describe("本地 MCP 服务", () => {
       for (let waited = 0; waited < 50 && !broken.stderr().includes("凭证没有效"); waited += 1) await delay(100);
       assert.match(broken.stderr(), /artkeep mcp: 连不上服务端，或者凭证没有效/);
       const { tools } = await broken.client.listTools();
-      assert.equal(tools.length, 10);
+      assert.equal(tools.length, 11);
       const failed = await broken.call("list_artifacts", {});
       assert.equal(failed.isError, true);
       assert.match(failed.content[0].text, /密钥没有效/);
@@ -528,6 +529,47 @@ describe("本地 MCP 服务", () => {
 
     const detail = await agent.data("read_artifact", { id: created.id });
     assert.equal(detail.visibility, "team");
+
+    await agent.data("delete_artifact", { id: created.id, confirm: true });
+  });
+
+  it("update_artifact 可修改标题、描述、标签、项目与可见范围，不生成新版本", async () => {
+    const created = await agent.data("publish_artifact", {
+      path: "site/index.html",
+      title: "MCP 原标题",
+      description: "MCP 原描述",
+      tags: ["draft", "报告"],
+      project: "旧空间",
+    });
+
+    // 空参数与互斥参数报错
+    assert.equal((await agent.call("update_artifact", { id: created.id })).isError, true);
+    assert.equal((await agent.call("update_artifact", { id: created.id, tags: ["a"], addTags: ["b"] })).isError, true);
+
+    const updated = await agent.data("update_artifact", {
+      id: created.id,
+      title: "MCP 新标题",
+      description: "MCP 新描述",
+      addTags: ["final"],
+      removeTags: ["DRAFT"],
+      project: "新空间",
+      visibility: "team",
+    });
+    assert.equal(updated.title, "MCP 新标题");
+    assert.equal(updated.description, "MCP 新描述");
+    assert.deepEqual(updated.tags, ["报告", "final"]);
+    assert.equal(updated.project, "新空间");
+    assert.equal(updated.visibility, "team");
+
+    // 确认未生成新版本
+    const detail = await agent.data("read_artifact", { id: created.id });
+    assert.equal(detail.version, 1);
+
+    // 清空描述、标签并移出项目
+    const cleared = await agent.data("update_artifact", { id: created.id, description: "", tags: [], project: "" });
+    assert.equal(cleared.description, "");
+    assert.deepEqual(cleared.tags, []);
+    assert.equal(cleared.project, null);
 
     await agent.data("delete_artifact", { id: created.id, confirm: true });
   });

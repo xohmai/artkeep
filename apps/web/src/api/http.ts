@@ -213,6 +213,7 @@ export const httpApi: ApiClient = {
       signal,
     ),
 
+  updateArtifact: (artifactId, patch) => send(`/artifacts/${segment(artifactId)}`, "PATCH", patch),
   updateArtifactVisibility: (artifactId, visibility) => send(`/artifacts/${segment(artifactId)}`, "PATCH", { visibility }),
 
   deleteArtifact: async (artifactId) => {

@@ -16,7 +16,7 @@ import {
   publish,
   requireFile,
   requireVersionFiles,
-  updateArtifactVisibility,
+  updateArtifact,
 } from "../../core/artifacts.ts";
 import { createMemberPreviewToken } from "../../core/preview.ts";
 import { createShare, revokeShare } from "../../core/shares.ts";
@@ -112,7 +112,7 @@ export function artifactRoutes(): Hono<AppEnv> {
     const ctx = c.get("ctx");
     const actor = requireActor(c.get("actor"), "publish");
     guardWrite(c);
-    return c.json(updateArtifactVisibility(ctx, actor, c.req.param("id"), await readJsonBody(c)));
+    return c.json(updateArtifact(ctx, actor, c.req.param("id"), await readJsonBody(c)));
   });
 
   api.post("/artifacts/:id/versions", (c) => handlePublish(c, c.req.param("id")));

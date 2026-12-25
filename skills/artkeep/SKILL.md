@@ -67,6 +67,7 @@ artkeep publish "$id" ./work --main api.md --baseline "$base" --message "补充�
 ## 5. 常用协作与排错速查
 
 - **评论 / 打开 / 下载**：`artkeep comment ID [TEXT] [-v N] --json`、`artkeep open ID [-v N] [--path P]`、`artkeep get ID [--path P] --out DIR --json`（MCP：`comment_list`、`comment_create`、`open_artifact`、`download_artifact`、`read_artifact`）。
+- **编辑元信息（无需重发版本）**：`artkeep update ID [--title T] [--description D|--clear-description] [--tag|--add-tag|--remove-tag|--clear-tags] [--project P|--clear-project] [--private|--team] --json`（MCP：`update_artifact`）。
 - **可见范围与外链**：`artkeep visibility ID team|private`、`artkeep share ID --days 7 [--no-download] [--passphrase]`、`artkeep unshare ID --share SHARE_ID`。
 - **首次配置**：Node 环境执行 `npm install -g artkeep && artkeep login --server <地址>`；无 Node 环境通过环境变量 `ARTKEEP_SERVER`、`ARTKEEP_TOKEN` 配置管理员签发的密钥，**不要让用户在对话中粘贴明文密钥**。
 - **权限不足**：只读需 `read`，发布需 `read + publish`，写评论需 `comment`；报错时明确指出缺少的权限与下一步操作。
