@@ -506,7 +506,18 @@ function SharedView({ data, access }: { data: SharedArtifact; access: SharedAcce
           </div>
 
           <div className="min-h-0 flex-1 bg-ink-950">
-            {file && <FileViewer key={file.id} file={file} previewTarget={previewTarget} mode={mode} access={access} onDownload={data.allowDownload ? () => onDownload(file) : undefined} />}
+            {file && (
+              <FileViewer
+                key={file.id}
+                file={file}
+                files={files}
+                previewTarget={previewTarget}
+                mode={mode}
+                access={access}
+                onSelectFile={(targetPath) => setPath(targetPath)}
+                onDownload={data.allowDownload ? () => onDownload(file) : undefined}
+              />
+            )}
             {!file && (
               <div className="grid h-full place-items-center px-6 text-center">
                 <p className="text-sm text-fg-2">这个工件没有留下文件</p>

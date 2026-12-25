@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, ExternalLink, History, LoaderCircle, Terminal } from "lucide-react";
 import type { ArtifactFile } from "@/lib/types";
 import { type PreviewTarget } from "@/lib/content";
+import { buildArtifactFileHref } from "@/lib/markdown-links";
 import { useDownloadProgress } from "@/lib/download";
 import { basename, dirname } from "@/lib/utils";
 import { KindGlyph } from "@/components/kind-icon";
@@ -13,18 +14,21 @@ import { canToggleSource, FileViewer, type PreviewMode } from "@/components/view
 interface PreviewPaneProps {
   artifactId: string;
   file: ArtifactFile | undefined;
+  /** 当前版本的全部文件 */
+  files: readonly ArtifactFile[];
   /** 当前版本的主文件路径 */
   mainPath: string;
   /** 正在查看的版本号 */
   versionNumber: number;
   latestNumber: number;
   onBackToLatest: () => void;
+  onSelectFile: (path: string) => void;
   onDownload: (file: ArtifactFile) => void;
   onOpenExternal: (url: string) => void;
 }
 
 /** 右侧主区域：文件名和常用操作在顶上，下面是预览。 */
-export function PreviewPane({ artifactId, file, mainPath, versionNumber, latestNumber, onBackToLatest, onDownload, onOpenExternal }: PreviewPaneProps) {
+export function PreviewPane({ artifactId, file, files, mainPath, versionNumber, latestNumber, onBackToLatest, onSelectFile, onDownload, onOpenExternal }: PreviewPaneProps) {
   const [mode, setMode] = useState<PreviewMode>("rendered");
   useEffect(() => setMode("rendered"), [file?.id]);
   const downloadProgress = useDownloadProgress(file?.id);
@@ -117,7 +121,16 @@ export function PreviewPane({ artifactId, file, mainPath, versionNumber, latestN
 
       <div className="min-h-0 flex-1 bg-ink-950">
         {file && (
-          <FileViewer key={file.id} file={file} previewTarget={previewTarget} mode={mode} onDownload={() => onDownload(file)} />
+          <FileViewer
+            key={file.id}
+            file={file}
+            files={files}
+            previewTarget={previewTarget}
+            mode={mode}
+            onSelectFile={onSelectFile}
+            fileHref={(path) => buildArtifactFileHref(artifactId, path, isLatest ? undefined : versionNumber)}
+            onDownload={() => onDownload(file)}
+          />
         )}
         {!file && (
           <div className="grid h-full place-items-center px-6 text-center">

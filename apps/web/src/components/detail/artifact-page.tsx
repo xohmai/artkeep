@@ -231,10 +231,12 @@ export function ArtifactPage({ artifactId, view, onViewChange }: ArtifactPagePro
           <PreviewPane
             artifactId={artifact.id}
             file={file}
+            files={version.files}
             mainPath={version.mainPath}
             versionNumber={version.number}
             latestNumber={latest.number}
             onBackToLatest={() => selectVersion(latest.number)}
+            onSelectFile={(path) => onViewChange({ f: path })}
             onDownload={(target) => void onDownload(target)}
             onOpenExternal={openExternal}
           />

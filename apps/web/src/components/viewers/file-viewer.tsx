@@ -18,17 +18,23 @@ const MarkdownViewer = lazy(() => import("./markdown-viewer").then((module) => (
 
 interface FileViewerProps {
   file: ArtifactFile;
+  /** 当前版本的全部文件，用于 Markdown 解析相对路径图片与文件链接 */
+  files?: readonly ArtifactFile[];
   /** HTML 签名预览目标（成员详情传版本，分享页传 access） */
   previewTarget?: PreviewTarget;
   /** Markdown、CSV、JSON 可以在「渲染」和「原文」之间切换 */
   mode?: PreviewMode;
   /** 不传就不给下载入口，比如仅在线查看的分享链接 */
   onDownload?: () => void;
+  /** 在当前预览区切换到同版本内的其他文件 */
+  onSelectFile?: (path: string) => void;
+  /** 构造站内文件链接（成员页支持 Cmd/Ctrl+点击新标签打开） */
+  fileHref?: (path: string) => string;
   /** 公开分享页带上它：内容改从分享链接取，只给最新版本的文件 */
   access?: SharedAccess;
 }
 
-export function FileViewer({ file, previewTarget, mode = "rendered", onDownload, access }: FileViewerProps) {
+export function FileViewer({ file, files, previewTarget, mode = "rendered", onDownload, onSelectFile, fileHref, access }: FileViewerProps) {
   const query = useFileContent(file, access);
   const preview = usePreviewToken(previewTarget ?? null, file.kind === "html");
   const content = query.data ?? null;
@@ -87,7 +93,14 @@ export function FileViewer({ file, previewTarget, mode = "rendered", onDownload,
         <TextViewer text={text} path={file.path} />
       ) : (
         <Suspense fallback={<ViewerSkeleton />}>
-          <MarkdownViewer text={text} />
+          <MarkdownViewer
+            text={text}
+            filePath={file.path}
+            files={files}
+            access={access}
+            onSelectFile={onSelectFile}
+            fileHref={fileHref}
+          />
         </Suspense>
       );
     case "json":
